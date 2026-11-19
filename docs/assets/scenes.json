@@ -1,0 +1,82 @@
+[
+  {
+    "id": "mountain",
+    "name": "空山",
+    "description": "断崖、疏枝与山间留白",
+    "color": "#7b8e80",
+    "image": "assets/scene-mountain.png",
+    "quote": "我见青山多妩媚，料青山、见我应如是。",
+    "author": "辛弃疾",
+    "title": "贺新郎·甚矣吾衰矣"
+  },
+  {
+    "id": "rain",
+    "name": "烟雨",
+    "description": "窗檐听雨，庭院渐渐安静",
+    "color": "#70898b",
+    "image": "assets/scene-rain.png",
+    "quote": "数峰清苦，商略黄昏雨。",
+    "author": "姜夔",
+    "title": "点绛唇·燕雁无心"
+  },
+  {
+    "id": "moon",
+    "name": "月色",
+    "description": "一轮明月，一片平静江岸",
+    "color": "#233f4c",
+    "image": "assets/scene-moon.png",
+    "quote": "当时明月在，曾照彩云归。",
+    "author": "晏几道",
+    "title": "临江仙·梦后楼台高锁"
+  },
+  {
+    "id": "autumn",
+    "name": "秋声",
+    "description": "疏林与石径，落叶轻轻落下",
+    "color": "#b58c62",
+    "image": "assets/scene-autumn.png",
+    "quote": "只有一枝梧叶，不知多少秋声。",
+    "author": "张炎",
+    "title": "清平乐·候蛩凄断"
+  },
+  {
+    "id": "snow",
+    "name": "霁雪",
+    "description": "大幅雪野，几笔枯枝",
+    "color": "#a2b4b7",
+    "image": "assets/scene-snow.png",
+    "quote": "山蹊小路归来晚，暮雪缤纷。尊酒殷勤。",
+    "author": "叶梦得",
+    "title": "采桑子·山蹊小路归来晚"
+  },
+  {
+    "id": "spring",
+    "name": "春和",
+    "description": "垂柳、花枝和初生的绿意",
+    "color": "#91a58b",
+    "image": "assets/scene-spring.png",
+    "quote": "见梨花初带夜月，海棠半含朝雨。",
+    "author": "万俟咏",
+    "title": "三台·见梨花初带夜月"
+  },
+  {
+    "id": "river",
+    "name": "江远",
+    "description": "江湾渐远，行舟从容",
+    "color": "#78a39d",
+    "image": "assets/scene-river.png",
+    "quote": "留取木兰舟少住。无风雨。黄昏月上潮平去。",
+    "author": "贺铸",
+    "title": "吴门柳·窈窕盘门西转路"
+  },
+  {
+    "id": "dusk",
+    "name": "暮色",
+    "description": "夕照古亭，几行归鸟",
+    "color": "#c49073",
+    "image": "assets/scene-dusk.png",
+    "quote": "片片随、流水斜阳去，各自西东。",
+    "author": "万俟咏",
+    "title": "别瑶姬慢·可惜香红"
+  }
+]
