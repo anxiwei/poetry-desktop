@@ -1,0 +1,225 @@
+{
+  "total": 4554,
+  "authors": 220,
+  "discovery": 4450,
+  "classics": 104,
+  "editorPicks": 24,
+  "collections": {
+    "宋词三百首": 278,
+    "宋词别集": 3653,
+    "纳兰词": 253,
+    "唐诗三百首": 322,
+    "原版名篇": 48
+  },
+  "sources": [
+    {
+      "file": "songci-0.json",
+      "source": "宋词/ci.song.0.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.0.json",
+      "sha256": "7761bc5ef50305753ea3dcea9e1ef3164e153e3ee366169e9c5a9a7d85b21b22",
+      "bytes": 406936,
+      "records": 1000
+    },
+    {
+      "file": "songci-1000.json",
+      "source": "宋词/ci.song.1000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.1000.json",
+      "sha256": "5f79a2d9011e6d414f04e51176c5d4f4c762fd784dce98b035968367b6f2ef4e",
+      "bytes": 368986,
+      "records": 1000
+    },
+    {
+      "file": "songci-2000.json",
+      "source": "宋词/ci.song.2000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.2000.json",
+      "sha256": "f700d8e14df62d371dfba7ce18bf1641c304540907b26b68d356c4b6b256fe8d",
+      "bytes": 389037,
+      "records": 1000
+    },
+    {
+      "file": "songci-3000.json",
+      "source": "宋词/ci.song.3000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.3000.json",
+      "sha256": "1791391a8a2ca855e133f7ea48bf0c104b3890d628ae2929f9378960a66c1427",
+      "bytes": 417829,
+      "records": 1000
+    },
+    {
+      "file": "songci-4000.json",
+      "source": "宋词/ci.song.4000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.4000.json",
+      "sha256": "48c3e33bab920e17929ea08300c4c5ca72b246669ed5767e5cb985d894514150",
+      "bytes": 395848,
+      "records": 1000
+    },
+    {
+      "file": "songci-5000.json",
+      "source": "宋词/ci.song.5000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.5000.json",
+      "sha256": "1e10ee4be18e225c2efa0bb8d58691ebb6d40cd83588f308d9635a37392bdadd",
+      "bytes": 388016,
+      "records": 1000
+    },
+    {
+      "file": "songci-6000.json",
+      "source": "宋词/ci.song.6000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.6000.json",
+      "sha256": "8ff2b21b4e92a435f72da04fcb935a6a3498e839cde5c837ea418871f133c248",
+      "bytes": 390822,
+      "records": 1000
+    },
+    {
+      "file": "songci-7000.json",
+      "source": "宋词/ci.song.7000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.7000.json",
+      "sha256": "8fe3f7ac40ab7d6c80cdd42305e848c1dc51cff26bc42b335ddfdfaccd48d1ba",
+      "bytes": 415095,
+      "records": 1000
+    },
+    {
+      "file": "songci-8000.json",
+      "source": "宋词/ci.song.8000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.8000.json",
+      "sha256": "8d9c26a4aa62264d2eea853944e47a1420dd94e7465bee7c3e52cec2cf8bd653",
+      "bytes": 390756,
+      "records": 1000
+    },
+    {
+      "file": "songci-9000.json",
+      "source": "宋词/ci.song.9000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.9000.json",
+      "sha256": "bd6a4d90b17ef195f32e38dfa483b0d39d671db3cdd5b462b292aac6916f26a6",
+      "bytes": 397207,
+      "records": 1000
+    },
+    {
+      "file": "songci-10000.json",
+      "source": "宋词/ci.song.10000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.10000.json",
+      "sha256": "8d37b015132bf9776fb41c44d445572d2cd9bf5e250dde213596c480e5962545",
+      "bytes": 401864,
+      "records": 1000
+    },
+    {
+      "file": "songci-11000.json",
+      "source": "宋词/ci.song.11000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.11000.json",
+      "sha256": "9a4f5082638f82339afbde99f1af7bae1719207f77d5516cb8f6d370c9c1d0c9",
+      "bytes": 414634,
+      "records": 1000
+    },
+    {
+      "file": "songci-12000.json",
+      "source": "宋词/ci.song.12000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.12000.json",
+      "sha256": "a89094fed6b3003c171a9036052ff6a289367b4dd68d97c000b5f5e90ea2df2f",
+      "bytes": 417329,
+      "records": 1000
+    },
+    {
+      "file": "songci-13000.json",
+      "source": "宋词/ci.song.13000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.13000.json",
+      "sha256": "dd51b268dec508d44a18e2d4a84edd109ff8c532b6eace4160ea88674f62515c",
+      "bytes": 435352,
+      "records": 1000
+    },
+    {
+      "file": "songci-14000.json",
+      "source": "宋词/ci.song.14000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.14000.json",
+      "sha256": "9d7410bcaebc31685e3d999c6af218a3583fd8e9f57cacf640c66607121e2dbf",
+      "bytes": 498986,
+      "records": 1000
+    },
+    {
+      "file": "songci-15000.json",
+      "source": "宋词/ci.song.15000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.15000.json",
+      "sha256": "5e441c85494955290138ed8561decb3f302d3628fe390cea3477e1d446039525",
+      "bytes": 502382,
+      "records": 1000
+    },
+    {
+      "file": "songci-16000.json",
+      "source": "宋词/ci.song.16000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.16000.json",
+      "sha256": "d003d66c58e40fab1d2a40f17f6149eef53a126c7e54b035153ceae4fe707742",
+      "bytes": 478885,
+      "records": 1000
+    },
+    {
+      "file": "songci-17000.json",
+      "source": "宋词/ci.song.17000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.17000.json",
+      "sha256": "b46b9f908b5bb0a3b4dd18f268c233a50b8b794d6ab1ec79afcb3612792f0574",
+      "bytes": 472066,
+      "records": 1000
+    },
+    {
+      "file": "songci-18000.json",
+      "source": "宋词/ci.song.18000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.18000.json",
+      "sha256": "751cf8ee2a925f4957d010e6f4bf46cc9e0a90a176cfb731185ba43ecb72b14b",
+      "bytes": 481281,
+      "records": 1000
+    },
+    {
+      "file": "songci-19000.json",
+      "source": "宋词/ci.song.19000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.19000.json",
+      "sha256": "c6becb6a81cc04e25564f501ff768482b6c328d976c48e2003c8b8bd94ef4612",
+      "bytes": 341771,
+      "records": 1000
+    },
+    {
+      "file": "songci-20000.json",
+      "source": "宋词/ci.song.20000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.20000.json",
+      "sha256": "1dfc08051969ab2ecdfa3eea8b29bf79d3dfe9ad1133127f25f622c2b14348c2",
+      "bytes": 434930,
+      "records": 1000
+    },
+    {
+      "file": "songci-21000.json",
+      "source": "宋词/ci.song.21000.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/ci.song.21000.json",
+      "sha256": "3344ba453ae7840339944ce29e4295b5b668d79f79210a99e6e1a58ee874dbc5",
+      "bytes": 18904,
+      "records": 50
+    },
+    {
+      "file": "songci-300.json",
+      "source": "宋词/宋词三百首.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%AE%8B%E8%AF%8D/%E5%AE%8B%E8%AF%8D%E4%B8%89%E7%99%BE%E9%A6%96.json",
+      "sha256": "ca5d74f7fdb9d5a6acc22a7c8b4395228cad4bb8be53df44c19ba83ab6983b20",
+      "bytes": 151283,
+      "records": 280
+    },
+    {
+      "file": "tang-300.json",
+      "source": "全唐诗/唐诗三百首.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E5%85%A8%E5%94%90%E8%AF%97/%E5%94%90%E8%AF%97%E4%B8%89%E7%99%BE%E9%A6%96.json",
+      "sha256": "d77a145f7470da2ed2f79515944563c062ffc43fceda07f195a36ead66b7e5c7",
+      "bytes": 190787,
+      "records": 366
+    },
+    {
+      "file": "nalan.json",
+      "source": "纳兰性德/纳兰性德诗集.json",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/%E7%BA%B3%E5%85%B0%E6%80%A7%E5%BE%B7/%E7%BA%B3%E5%85%B0%E6%80%A7%E5%BE%B7%E8%AF%97%E9%9B%86.json",
+      "sha256": "5f86295be820c517a7d44c10db6e8dcfa04cfd3da4c8be06cd346a2b7860fc67",
+      "bytes": 79626,
+      "records": 258
+    },
+    {
+      "file": "CORPUS-LICENSE.txt",
+      "source": "LICENSE",
+      "url": "https://github.com/chinese-poetry/chinese-poetry/blob/master/LICENSE",
+      "sha256": "c195319aeaa3ffcbe16aa5d26eec19eae5a42f84337dd2b3dc3c9d5ccbbd6507",
+      "bytes": 1076,
+      "records": null
+    }
+  ],
+  "method": "名家词作按完整性、适合桌面摘句的长度和意象排序，每位词人别集最多45篇；合集与纳兰词另计。不是逐篇人工校勘，也不按冷门程度客观评级。"
+}
