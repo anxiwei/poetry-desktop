@@ -169,8 +169,9 @@ final class PoemCanvas: NSView {
         let h = bounds.height
         let ink = textInk(for: style)
         let leftAligned = preferences.alignment == .left
-        let maxWidth = leftAligned ? w * 0.62 : w * 0.76
-        let baseSize = w * 0.034 * preferences.fontScale
+        let maxWidth: CGFloat = leftAligned ? w * 0.62 : w * 0.76
+        let fontScale = CGFloat(preferences.fontScale)
+        let baseSize: CGFloat = w * 0.034 * fontScale
         var lines = PoemLineFormatter.formatLines(
             quote: poem.quote,
             layout: .horizontal,
@@ -178,14 +179,14 @@ final class PoemCanvas: NSView {
         )
         if lines.isEmpty { lines = [poem.quote] }
 
-        var fontSize = baseSize
+        var fontSize: CGFloat = baseSize
         let widest = lines.map { ($0 as NSString).size(withAttributes: textAttributes(size: fontSize, color: ink)).width }.max() ?? 1
         if widest > maxWidth { fontSize *= maxWidth / widest }
-        let lineHeight = fontSize * 1.52
-        let totalHeight = CGFloat(lines.count) * lineHeight
-        let centerY = h * preferences.position.verticalFraction
-        let anchorX = w * preferences.alignment.horizontalFraction
-        let minMargin = w * 0.06
+        let lineHeight: CGFloat = fontSize * 1.52
+        let totalHeight: CGFloat = CGFloat(lines.count) * lineHeight
+        let centerY: CGFloat = h * CGFloat(preferences.position.verticalFraction)
+        let anchorX: CGFloat = w * CGFloat(preferences.alignment.horizontalFraction)
+        let minMargin: CGFloat = w * 0.06
         let attrs = textAttributes(size: fontSize, color: ink)
 
         for (index, line) in lines.enumerated() {
@@ -197,13 +198,15 @@ final class PoemCanvas: NSView {
                 let punctWidth = (String(last) as NSString).size(withAttributes: attrs).width
                 opticalShift = punctWidth * 0.42
             }
-            let rawX = anchorX - size.width / 2 + opticalShift
-            let x = max(minMargin, min(w - minMargin - size.width, rawX))
-            let y = centerY + totalHeight / 2 - CGFloat(index + 1) * lineHeight
+            let rawX: CGFloat = anchorX - size.width / 2 + opticalShift
+            let maxX: CGFloat = w - minMargin - size.width
+            let x: CGFloat = max(minMargin, min(maxX, rawX))
+            let y: CGFloat = centerY + totalHeight / 2 - CGFloat(index + 1) * lineHeight
             nsLine.draw(at: NSPoint(x: x, y: y), withAttributes: attrs)
         }
 
-        let smallSize = w * 0.0135 * min(1.3, preferences.fontScale)
+        let smallScale: CGFloat = min(1.3, fontScale)
+        let smallSize: CGFloat = w * 0.0135 * smallScale
         let titleAttrs = textAttributes(size: smallSize, color: ink.withAlphaComponent(0.86), kernFactor: 0.06)
         let title = "《\(poem.compactTitle)》" as NSString
         let author = poem.author as NSString
@@ -211,14 +214,15 @@ final class PoemCanvas: NSView {
         var authorAttrs = Typography.inkAttributes(preferences.font, weight: preferences.weight, size: smallSize * 0.88, color: NSColor(hex: "FFF8EB"))
         authorAttrs[.kern] = smallSize * 0.07
         let authorSize = author.size(withAttributes: authorAttrs)
-        let padX = smallSize * 0.44
-        let sealWidth = authorSize.width + padX * 2
-        let sealHeight = smallSize * 1.42
-        let gap = smallSize * 0.60
-        let groupWidth = titleSize.width + gap + sealWidth
-        let rawGroupX = anchorX - groupWidth / 2
-        let x = max(minMargin, min(w - minMargin - groupWidth, rawGroupX))
-        let y = centerY - totalHeight / 2 - fontSize * 0.62 - sealHeight
+        let padX: CGFloat = smallSize * 0.44
+        let sealWidth: CGFloat = authorSize.width + padX * 2
+        let sealHeight: CGFloat = smallSize * 1.42
+        let gap: CGFloat = smallSize * 0.60
+        let groupWidth: CGFloat = titleSize.width + gap + sealWidth
+        let rawGroupX: CGFloat = anchorX - groupWidth / 2
+        let maxGroupX: CGFloat = w - minMargin - groupWidth
+        let x: CGFloat = max(minMargin, min(maxGroupX, rawGroupX))
+        let y: CGFloat = centerY - totalHeight / 2 - fontSize * 0.62 - sealHeight
         title.draw(at: NSPoint(x: x, y: y + (sealHeight - titleSize.height) / 2), withAttributes: titleAttrs)
         let seal = NSRect(x: x + titleSize.width + gap, y: y, width: sealWidth, height: sealHeight)
         sealColor(for: style).setFill()
@@ -238,23 +242,26 @@ final class PoemCanvas: NSView {
         if columns.isEmpty { columns = [poem.quote] }
 
         let maxColumnChars = columns.map { $0.count }.max() ?? 1
-        let maxColumnHeight = h * 0.64
-        var fontSize = min(w, h) * 0.052 * preferences.fontScale
-        let estimatedHeight = CGFloat(maxColumnChars) * fontSize * 1.15
+        let maxColumnHeight: CGFloat = h * 0.64
+        let fontScale = CGFloat(preferences.fontScale)
+        var fontSize: CGFloat = min(w, h) * 0.052 * fontScale
+        let estimatedHeight: CGFloat = CGFloat(maxColumnChars) * fontSize * 1.15
         if estimatedHeight > maxColumnHeight {
             fontSize *= maxColumnHeight / estimatedHeight
         }
-        let colStep = fontSize * 1.68
-        let charStep = fontSize * 1.14
-        let smallSize = max(11, fontSize * 0.36)
-        let attributionColWidth = smallSize * 1.9
-        let bodyWidth = CGFloat(columns.count) * colStep
-        let totalBlockWidth = bodyWidth + attributionColWidth + fontSize * 0.55
+        let colStep: CGFloat = fontSize * 1.68
+        let charStep: CGFloat = fontSize * 1.14
+        let smallSize: CGFloat = max(11, fontSize * 0.36)
+        let attributionColWidth: CGFloat = smallSize * 1.9
+        let bodyWidth: CGFloat = CGFloat(columns.count) * colStep
+        let totalBlockWidth: CGFloat = bodyWidth + attributionColWidth + fontSize * 0.55
 
-        let anchorX = w * preferences.alignment.horizontalFraction
-        let minMargin = w * 0.08
-        let blockLeft = max(minMargin, min(w - minMargin - totalBlockWidth, anchorX - totalBlockWidth / 2))
-        let rightmostColX = blockLeft + totalBlockWidth - colStep * 0.5
+        let anchorX: CGFloat = w * CGFloat(preferences.alignment.horizontalFraction)
+        let minMargin: CGFloat = w * 0.08
+        let maxBlockLeft: CGFloat = w - minMargin - totalBlockWidth
+        let rawBlockLeft: CGFloat = anchorX - totalBlockWidth / 2
+        let blockLeft: CGFloat = max(minMargin, min(maxBlockLeft, rawBlockLeft))
+        let rightmostColX: CGFloat = blockLeft + totalBlockWidth - colStep * 0.5
 
         let colHeights: [CGFloat] = columns.map { col in
             col.reduce(CGFloat(0)) { acc, ch in
@@ -263,15 +270,18 @@ final class PoemCanvas: NSView {
                 return acc + charStep
             }
         }
-        let tallest = colHeights.max() ?? fontSize
-        let rawCenterY = h * preferences.position.verticalFraction
-        let topY = min(h * 0.86, max(h * 0.18 + tallest, rawCenterY + tallest / 2))
+        let tallest: CGFloat = colHeights.max() ?? fontSize
+        let rawCenterY: CGFloat = h * CGFloat(preferences.position.verticalFraction)
+        let minTopY: CGFloat = h * 0.18 + tallest
+        let desiredTopY: CGFloat = rawCenterY + tallest * 0.5
+        let clampedLowerTopY: CGFloat = max(minTopY, desiredTopY)
+        let topY: CGFloat = min(h * 0.86, clampedLowerTopY)
         let attrs = textAttributes(size: fontSize, color: ink, kernFactor: 0)
         let punctAttrs = textAttributes(size: fontSize * 0.78, color: ink.withAlphaComponent(0.86), kernFactor: 0)
 
         for (colIndex, col) in columns.enumerated() {
-            let colCenterX = rightmostColX - CGFloat(colIndex) * colStep
-            var cursorY = topY
+            let colCenterX: CGFloat = rightmostColX - CGFloat(colIndex) * colStep
+            var cursorY: CGFloat = topY
             for ch in col {
                 if ch == " " || ch == "　" {
                     cursorY -= fontSize * 0.45
@@ -281,28 +291,31 @@ final class PoemCanvas: NSView {
                 let activeAttrs = isPunct ? punctAttrs : attrs
                 let glyph = String(ch) as NSString
                 let size = glyph.size(withAttributes: activeAttrs)
-                let step = isPunct ? fontSize * 0.68 : charStep
+                let step: CGFloat = isPunct ? fontSize * 0.68 : charStep
                 let xOffset: CGFloat = isPunct ? fontSize * 0.24 : 0
-                let drawY = cursorY - step + (step - size.height) / 2
+                let drawY: CGFloat = cursorY - step + (step - size.height) / 2
                 glyph.draw(at: NSPoint(x: colCenterX - size.width / 2 + xOffset, y: drawY), withAttributes: activeAttrs)
                 cursorY -= step
             }
         }
 
         // Draw vertical title and traditional vertical vermilion seal on the left side.
-        let attrColX = blockLeft + attributionColWidth * 0.5
+        let attrColX: CGFloat = blockLeft + attributionColWidth * 0.5
         let titleChars = Array("︽\(poem.compactTitle)︾")
         let titleAttrs = textAttributes(size: smallSize, color: ink.withAlphaComponent(0.84), kernFactor: 0)
-        let titleStep = smallSize * 1.15
+        let titleStep: CGFloat = smallSize * 1.15
         let authorChars = Array(poem.author)
         let authorAttrs = Typography.inkAttributes(preferences.font, weight: preferences.weight, size: smallSize * 0.88, color: NSColor(hex: "FFF8EB"))
-        let authorStep = smallSize * 0.98
-        let sealPadY = smallSize * 0.36
-        let sealWidth = smallSize * 1.48
-        let sealHeight = CGFloat(authorChars.count) * authorStep + sealPadY * 2
-        let titleHeight = CGFloat(titleChars.count) * titleStep
-        let attrTotalHeight = titleHeight + smallSize * 0.8 + sealHeight
-        let attrTopY = min(topY - fontSize * 0.35, max(h * 0.14 + attrTotalHeight, topY - tallest + attrTotalHeight))
+        let authorStep: CGFloat = smallSize * 0.98
+        let sealPadY: CGFloat = smallSize * 0.36
+        let sealWidth: CGFloat = smallSize * 1.48
+        let sealHeight: CGFloat = CGFloat(authorChars.count) * authorStep + sealPadY * 2
+        let titleHeight: CGFloat = CGFloat(titleChars.count) * titleStep
+        let attrTotalHeight: CGFloat = titleHeight + smallSize * 0.8 + sealHeight
+        let attrUpperBound: CGFloat = topY - fontSize * 0.35
+        let attrLowerBound: CGFloat = h * 0.14 + attrTotalHeight
+        let attrAlignedTop: CGFloat = topY - tallest + attrTotalHeight
+        let attrTopY: CGFloat = min(attrUpperBound, max(attrLowerBound, attrAlignedTop))
 
         var cursorY = attrTopY
         for ch in titleChars {
