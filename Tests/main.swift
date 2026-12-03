@@ -99,13 +99,26 @@ func luminance(_ hex: String) -> Double {
     return 0.2126 * linear((value >> 16) & 255) + 0.7152 * linear((value >> 8) & 255) + 0.0722 * linear(value & 255)
 }
 for mood in PoeticMood.allCases {
-    let style = PoemAtmosphere.style(for: mood)
-    let ink = luminance(style.foregroundHex)
-    for hex in [style.skyHex, style.backgroundHex] {
-        let bg = luminance(hex)
-        expect((max(ink, bg) + 0.05) / (min(ink, bg) + 0.05) >= 4.5, "\(mood.name) keeps readable text contrast")
+    for night in [false, true] {
+        let style = PoemAtmosphere.style(for: mood, night: night)
+        let ink = luminance(style.foregroundHex)
+        for hex in [style.skyHex, style.backgroundHex] {
+            let bg = luminance(hex)
+            expect((max(ink, bg) + 0.05) / (min(ink, bg) + 0.05) >= 4.5, "\(mood.name)(night=\(night)) keeps readable text contrast")
+        }
     }
 }
+expect(atmosphere("窗外芭蕉窗里灯。").mood == .rain, "Banana leaves by window match rain rather than spring")
+expect(atmosphere("岁月忽已晚，故人何处寻？").mood != .moon, "Time expressions like 岁月 do not trigger moon night scene")
+
+let dupTitlePoem = Poem(id: "t1", quote: "山蹊小路归来晚，暮雪缤纷。", title: "采桑子·山蹊小路归来晚", author: "叶梦得", dynasty: "宋", fullText: "山蹊小路归来晚，暮雪缤纷。")
+expect(dupTitlePoem.compactTitle == "采桑子", "compactTitle strips ci subtitle duplicating quote")
+let cleanLine = PoemLineFormatter.formatLines(quote: "我见青山多妩媚，料青山、见我应如是。", layout: .horizontal, minimalPunctuation: false)
+expect(cleanLine.count == 2 && !cleanLine.joined().contains("、"), "Long ci quote wraps into two lines and softens ci-dunhao")
+let minimal = PoemLineFormatter.formatLines(quote: "当时明月在，曾照彩云归。", layout: .horizontal, minimalPunctuation: true)
+expect(minimal == ["当时明月在　曾照彩云归"], "Minimal punctuation replaces inner comma with wide space and omits trailing period")
+let verticalCols = PoemLineFormatter.formatLines(quote: "明月松间照，清泉石上流。", layout: .vertical, minimalPunctuation: true)
+expect(verticalCols == ["明月松间照", "清泉石上流"], "Vertical layout splits couplet into two balanced columns")
 
 var calendar = Calendar(identifier: .gregorian)
 calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
@@ -126,10 +139,12 @@ prefs.fontScale = .infinity
 prefs.currentID = "missing"
 prefs.usedIDs = [poems[0].id, poems[0].id, "missing"]
 prefs.favoriteIDs = [poems[1].id, "missing"]
+prefs.hiddenIDs = [poems[2].id, "missing"]
 prefs.sanitize(validIDs: Set(poems.map(\.id)))
 expect(prefs.fontScale == 1, "Invalid scale clamped")
 expect(prefs.usedIDs == [poems[0].id], "Stale and duplicate history removed")
 expect(prefs.favoriteIDs == [poems[1].id], "Stale favorites removed")
+expect(prefs.hidden == [poems[2].id], "Stale hidden IDs removed")
 expect(poems.contains { $0.id == prefs.currentID }, "Missing current poem repaired")
 let encoded = try JSONEncoder().encode(prefs)
 let decoded = try JSONDecoder().decode(Preferences.self, from: encoded)
@@ -152,6 +167,17 @@ try MainActor.assumeIsolated {
     expect(store.preferences.weight == .medium, "Weight migration enables medium while preserving the selected font and size")
     expect(store.preferences.adaptsAtmosphere && store.preferences.mode == .artwork, "Atmosphere matching is enabled in the migrated app")
     expect(store.current.author == "姜夔" && store.current.quote.contains("商略黄昏雨"), "Upgrade opens with a less familiar source-checked poem")
+    let openingID = store.current.id
+    store.next()
+    expect(store.canGoBack && store.current.id != openingID, "Advancing pushes previous poem onto back stack")
+    store.previous()
+    expect(store.current.id == openingID, "Previous returns to the prior poem")
+    let hiddenTarget = store.current
+    store.toggleHidden(hiddenTarget)
+    expect(store.isHidden(hiddenTarget) && store.current.id != hiddenTarget.id, "Hiding current poem advances to another work")
+    expect(!PoemSelection.pool(from: store.poems, preferences: store.preferences).contains { $0.id == hiddenTarget.id }, "Hidden poem is excluded from rotation pool")
+    store.toggleHidden(hiddenTarget)
+    expect(!store.isHidden(hiddenTarget), "Hidden poem can be restored")
     try store.add(quote: "只在此山中，云深不知处。", title: "寻隐者不遇", author: "贾岛", dynasty: "唐", fullText: "松下问童子，言师采药去。\n只在此山中，云深不知处。")
     let customID = store.current.id
     let restarted = PoemStore(poems: poems, defaults: defaults)
@@ -172,4 +198,4 @@ try MainActor.assumeIsolated {
     expect(restarted.current.id == "wangwei-zhongnan", "Explicit favorites still rotate after upgrade")
 }
 
-print("PASS: \(assertions) checks · \(poems.count) offline poems · rotation, favorites, persistence, local midnight, daylight saving")
+print("PASS: \(assertions) checks · \(poems.count) offline poems · rotation, favorites, formatting, night palettes, back stack, hidden filter")

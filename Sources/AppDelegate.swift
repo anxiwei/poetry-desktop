@@ -88,12 +88,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let header = NSMenuItem(title: quote.count > 28 ? String(quote.prefix(28)) + "…" : quote, action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
-        let author = NSMenuItem(title: "\(store.current.author) ·《\(store.current.title)》", action: nil, keyEquivalent: "")
+        let author = NSMenuItem(title: "\(store.current.author) ·《\(store.current.compactTitle)》", action: nil, keyEquivalent: "")
         author.isEnabled = false
         menu.addItem(author)
         menu.addItem(.separator())
         add("换一首", action: #selector(nextPoem), key: "n", to: menu)
+        let prevItem = NSMenuItem(title: "上一首", action: #selector(previousPoem), keyEquivalent: "[")
+        prevItem.target = self
+        prevItem.isEnabled = store.canGoBack
+        menu.addItem(prevItem)
         add(store.isFavorite ? "取消收藏" : "收藏这首诗", action: #selector(toggleFavorite), to: menu)
+        add("不再显示这首", action: #selector(hideCurrentPoem), to: menu)
         add("复制诗句", action: #selector(copyPoem), to: menu)
         let scopeItem = NSMenuItem(title: "轮换诗库：\(store.preferences.scope.name)", action: nil, keyEquivalent: "")
         let scopeMenu = NSMenu()
@@ -142,6 +147,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func nextPoem() { store.next() }
+    @objc private func previousPoem() { store.previous() }
+    @objc private func hideCurrentPoem() { store.toggleHidden() }
     @objc private func changeReadingScope(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let scope = ReadingScope(rawValue: raw) else { return }
         store.setReadingScope(scope)

@@ -2,7 +2,7 @@ import json
 import unittest
 from pathlib import Path
 
-from Scripts.prepare_corpus import choose_quote, join_refrains
+from Scripts.prepare_corpus import choose_quote, clean_title, join_refrains, normalize_variants
 
 
 MIDNIGHT_MOON_TEXT = (
@@ -38,6 +38,20 @@ class ExcerptTests(unittest.TestCase):
         poems = json.loads((resources / 'poems.json').read_text(encoding='utf-8'))
         poem = next(poem for poem in poems if poem['id'] == 'corpus-a1e53bdb7d6d25451c')
         self.assertEqual(poem['quote'], MIDNIGHT_MOON_QUOTE)
+
+    def test_regular_quatrain_picks_single_couplet(self):
+        quatrain = '纱窗日落渐黄昏，金屋无人见泪痕。\n寂寞空庭春欲晚，梨花满地不开门。'
+        quote, _, _ = choose_quote('刘方平', quatrain)
+        self.assertEqual(len(quote), 16)
+
+    def test_avoids_dragging_short_next_stanza_stub(self):
+        ci = '山蹊小路归来晚，暮雪缤纷。\n尊酒殷勤。\n小阁重帘暖胜春。'
+        quote, _, _ = choose_quote('叶梦得', ci)
+        self.assertEqual(quote, '山蹊小路归来晚，暮雪缤纷。')
+
+    def test_cleans_yuefu_title_and_variants(self):
+        self.assertEqual(clean_title('杂曲歌辞 清平调 三'), '清平调 三')
+        self.assertEqual(normalize_variants('江月西沈，岭猨翦灯，春深鏁二乔。'), '江月西沉，岭猿剪灯，春深锁二乔。')
 
 
 if __name__ == '__main__':

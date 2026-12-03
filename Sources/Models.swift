@@ -14,6 +14,22 @@ struct Poem: Codable, Identifiable, Equatable {
 
     var attribution: String { "〔\(dynasty)〕\(author) ·《\(title)》" }
 
+    /// Concise title for desktop display: drops redundant ci-tune subtitles that repeat the quote.
+    var compactTitle: String {
+        let parts = title.split(separator: "·", maxSplits: 1).map(String.init)
+        guard parts.count == 2 else { return title }
+        let tune = parts[0].trimmingCharacters(in: .whitespaces)
+        let subtitle = parts[1].trimmingCharacters(in: .whitespaces)
+        guard tune.count >= 2 else { return title }
+        let strip: (String) -> String = { $0.filter { !"\n\r\t ，。？！、；：".contains($0) } }
+        let cleanSub = strip(subtitle)
+        let cleanQuote = strip(quote)
+        if (!cleanSub.isEmpty && cleanQuote.contains(cleanSub)) || title.count > 12 {
+            return tune
+        }
+        return title
+    }
+
     func validated() throws -> Poem {
         guard !id.isEmpty, !quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               quote.count <= 100, !title.isEmpty, !author.isEmpty else {
@@ -107,8 +123,21 @@ enum PoemPosition: String, Codable, CaseIterable, Identifiable {
         switch self { case .upper: return "偏上"; case .center: return "居中"; case .lower: return "偏下" }
     }
     var verticalFraction: Double {
-        switch self { case .upper: return 0.73; case .center: return 0.59; case .lower: return 0.39 }
+        switch self { case .upper: return 0.72; case .center: return 0.58; case .lower: return 0.39 }
     }
+}
+
+enum PoemLayout: String, Codable, CaseIterable, Identifiable {
+    case horizontal, vertical
+    var id: String { rawValue }
+    var name: String { self == .horizontal ? "横排" : "竖排" }
+}
+
+enum PoemAlignment: String, Codable, CaseIterable, Identifiable {
+    case left, center
+    var id: String { rawValue }
+    var name: String { self == .left ? "偏左避图标" : "居中" }
+    var horizontalFraction: Double { self == .left ? 0.39 : 0.50 }
 }
 
 enum PoemFont: String, Codable, CaseIterable, Identifiable {
@@ -177,17 +206,33 @@ struct Preferences: Codable, Equatable {
     var currentID: String = "wangwei-zhongnan"
     var usedIDs: [String] = ["wangwei-zhongnan"]
     var lastChange: Date = Date()
-    // Optional for compatibility with v1.0 preferences and custom poems.
+    // Optional for compatibility with v1.0-v1.4 preferences and custom poems.
     var readingScope: ReadingScope? = .discovery
     var scope: ReadingScope { readingScope ?? .discovery }
     var followsPoem: Bool? = true
     var adaptsAtmosphere: Bool { followsPoem ?? true }
     var fontWeight: PoemWeight? = .medium
     var weight: PoemWeight { fontWeight ?? .medium }
+    var layoutDirection: PoemLayout? = .horizontal
+    var layout: PoemLayout { layoutDirection ?? .horizontal }
+    var horizontalAlignment: PoemAlignment? = .center
+    var alignment: PoemAlignment { horizontalAlignment ?? .center }
+    var minimalPunctuation: Bool? = false
+    var usesMinimalPunctuation: Bool { minimalPunctuation ?? false }
+    var followsSystemDarkMode: Bool? = false
+    var adaptsSystemAppearance: Bool { followsSystemDarkMode ?? false }
+    var showFooterBrand: Bool? = false
+    var showsFooterBrand: Bool { showFooterBrand ?? false }
+    var hiddenIDs: Set<String>? = nil
+    var hidden: Set<String> { hiddenIDs ?? [] }
 
     mutating func sanitize(validIDs: Set<String>) {
         fontScale = fontScale.isFinite ? min(1.6, max(0.6, fontScale)) : 1
         favoriteIDs.formIntersection(validIDs)
+        if var hid = hiddenIDs {
+            hid.formIntersection(validIDs)
+            hiddenIDs = hid.isEmpty ? nil : hid
+        }
         usedIDs = Array(NSOrderedSet(array: usedIDs.filter { validIDs.contains($0) })) as? [String] ?? []
         if !validIDs.contains(currentID) { currentID = validIDs.sorted().first ?? "" }
     }
@@ -197,14 +242,20 @@ enum PoemSelection {
     static func pool(from poems: [Poem], preferences: Preferences) -> [Poem] {
         let favorites = poems.filter { preferences.favoriteIDs.contains($0.id) }
         if preferences.favoritesOnly && !favorites.isEmpty { return favorites }
-        return poems.filter { preferences.scope.contains($0) }
+        let scoped = poems.filter { preferences.scope.contains($0) }
+        let hidden = preferences.hidden
+        guard !hidden.isEmpty else { return scoped }
+        let visible = scoped.filter { !hidden.contains($0.id) }
+        return visible.isEmpty ? scoped : visible
     }
 
-    // Exhaust the pool before repeating, including across app restarts.
+    // Exhaust the pool before repeating, including across app restarts,
+    // while preferring a different author than the current poem when available.
     static func next(from poems: [Poem], preferences: Preferences, randomIndex: (Int) -> Int = { Int.random(in: 0..<$0) }) -> (id: String, used: [String])? {
         let pool = pool(from: poems, preferences: preferences)
         guard !pool.isEmpty else { return nil }
         if pool.count == 1 { return (pool[0].id, [pool[0].id]) }
+        let currentAuthor = poems.first { $0.id == preferences.currentID }?.author
         let used = Set(preferences.usedIDs)
         var available = pool.filter { !used.contains($0.id) && $0.id != preferences.currentID }
         var history = preferences.usedIDs
@@ -212,7 +263,14 @@ enum PoemSelection {
             available = pool.filter { $0.id != preferences.currentID }
             history = [preferences.currentID]
         }
-        let chosen = available[randomIndex(available.count)].id
+        let candidates: [Poem]
+        if let currentAuthor {
+            let varied = available.filter { $0.author != currentAuthor }
+            candidates = varied.isEmpty ? available : varied
+        } else {
+            candidates = available
+        }
+        let chosen = candidates[randomIndex(candidates.count)].id
         history.append(chosen)
         return (chosen, history)
     }
@@ -224,5 +282,134 @@ enum Library {
         guard !poems.isEmpty else { throw LibraryError.emptyLibrary }
         guard Set(poems.map(\.id)).count == poems.count else { throw LibraryError.duplicateID }
         return try poems.map { try $0.validated() }
+    }
+}
+
+enum PoemLineFormatter {
+    private static let nonTextChars: Set<Character> = Set("\n\r\t 　\u{2009}，。？！、；：,.!?;:《》「」")
+    private static let strongBreaks: Set<Character> = Set("。！？；")
+    private static let trailingDroppable: Set<Character> = Set("，。；、")
+    static let hangingPunctuation: Set<Character> = Set("。，！？；")
+
+    static func hanziCount(_ text: String) -> Int {
+        text.reduce(0) { $0 + (nonTextChars.contains($1) ? 0 : 1) }
+    }
+
+    static func formatLines(quote: String, layout: PoemLayout, minimalPunctuation: Bool) -> [String] {
+        let rawLines = quote.split(separator: "\n", omittingEmptySubsequences: true).map {
+            String($0).trimmingCharacters(in: .whitespaces)
+        }
+        var lines: [String]
+        if rawLines.count > 1 {
+            lines = rawLines
+        } else {
+            let single = rawLines.first ?? quote
+            lines = layout == .vertical ? splitForVertical(single) : splitForHorizontal(single)
+        }
+        return lines.map { polishLine($0, layout: layout, minimalPunctuation: minimalPunctuation) }
+            .filter { !$0.isEmpty }
+    }
+
+    private static func splitForHorizontal(_ quote: String) -> [String] {
+        guard hanziCount(quote) > 14 else { return [quote] }
+        guard let split = bestBalancedSplit(quote) else { return [quote] }
+        var result = [split.0, split.1]
+        // If either half is still quite long (e.g. > 16 Hanzi), allow one more clean split.
+        var expanded: [String] = []
+        for piece in result {
+            if hanziCount(piece) > 16, let sub = bestBalancedSplit(piece) {
+                expanded.append(sub.0)
+                expanded.append(sub.1)
+            } else {
+                expanded.append(piece)
+            }
+        }
+        result = expanded
+        return result
+    }
+
+    private static func bestBalancedSplit(_ text: String) -> (String, String)? {
+        let total = hanziCount(text)
+        guard total >= 9 else { return nil }
+        let minSide = max(4, total / 4)
+
+        func pick(among marks: Set<Character>) -> (String, String)? {
+            var bestPair: (String, String)?
+            var bestScore = Int.max
+            var seen = 0
+            for idx in text.indices {
+                let ch = text[idx]
+                if !nonTextChars.contains(ch) { seen += 1 }
+                guard marks.contains(ch) else { continue }
+                let next = text.index(after: idx)
+                guard next < text.endIndex else { continue }
+                let right = total - seen
+                guard seen >= minSide && right >= minSide else { continue }
+                let imbalance = abs(seen - right)
+                if imbalance < bestScore {
+                    bestScore = imbalance
+                    bestPair = (
+                        String(text[...idx]).trimmingCharacters(in: .whitespaces),
+                        String(text[next...]).trimmingCharacters(in: .whitespaces)
+                    )
+                }
+            }
+            return bestPair
+        }
+
+        // Prefer sentence-ending breaks (。！？；) before comma breaks (，); never split on ci-dunhao (、).
+        return pick(among: strongBreaks) ?? pick(among: Set("，"))
+    }
+
+    private static func splitForVertical(_ quote: String) -> [String] {
+        // Split at natural sentence/clause pauses, then merge very short stubs into graceful 5-11 char columns.
+        var clauses: [String] = []
+        var buffer = ""
+        for ch in quote {
+            buffer.append(ch)
+            if ch == "。" || ch == "！" || ch == "？" || ch == "；" || ch == "，" {
+                clauses.append(buffer)
+                buffer = ""
+            }
+        }
+        if !buffer.isEmpty { clauses.append(buffer) }
+        guard clauses.count > 1 else { return [quote] }
+
+        var columns: [String] = []
+        for clause in clauses {
+            if let last = columns.last {
+                let lastLen = hanziCount(last)
+                let currLen = hanziCount(clause)
+                if (lastLen <= 4 || currLen <= 4) && (lastLen + currLen <= 11) {
+                    columns[columns.count - 1] = last + clause
+                    continue
+                }
+            }
+            columns.append(clause)
+        }
+        if columns.count > 4, let split = bestBalancedSplit(quote) {
+            return [split.0, split.1]
+        }
+        return columns
+    }
+
+    private static func polishLine(_ line: String, layout: PoemLayout, minimalPunctuation: Bool) -> String {
+        // Soften ci-tune dunhao (、) which reads awkwardly in large calligraphy.
+        var out = line.replacingOccurrences(of: "、", with: (layout == .vertical || minimalPunctuation) ? "" : "\u{2009}")
+        if minimalPunctuation {
+            while let last = out.last, trailingDroppable.contains(last) {
+                out.removeLast()
+            }
+            if layout == .horizontal {
+                out = out.replacingOccurrences(of: "。", with: "　")
+                    .replacingOccurrences(of: "，", with: "　")
+                    .replacingOccurrences(of: "；", with: "　")
+            } else {
+                out = out.replacingOccurrences(of: "。", with: " ")
+                    .replacingOccurrences(of: "，", with: " ")
+                    .replacingOccurrences(of: "；", with: " ")
+            }
+        }
+        return out.trimmingCharacters(in: .whitespaces)
     }
 }

@@ -5,6 +5,7 @@ import Combine
 final class PoemStore: ObservableObject {
     @Published var preferences: Preferences { didSet { persist(); onChange?() } }
     @Published private(set) var customPoems: [Poem]
+    @Published private(set) var backStack: [String] = []
     let builtInPoems: [Poem]
     let defaults: UserDefaults
     var onChange: (() -> Void)?
@@ -12,8 +13,11 @@ final class PoemStore: ObservableObject {
     var current: Poem { poems.first { $0.id == preferences.currentID } ?? builtInPoems[0] }
     var isFavorite: Bool { preferences.favoriteIDs.contains(current.id) }
     var favoriteCount: Int { preferences.favoriteIDs.count }
+    var hiddenCount: Int { preferences.hidden.count }
+    var canGoBack: Bool { !backStack.isEmpty }
     var rotationCount: Int { PoemSelection.pool(from: poems, preferences: preferences).count }
     func count(in scope: ReadingScope) -> Int { poems.filter { scope.contains($0) }.count }
+    func isHidden(_ poem: Poem) -> Bool { preferences.hidden.contains(poem.id) }
 
     init(poems: [Poem], defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -53,13 +57,33 @@ final class PoemStore: ObservableObject {
         if let encoded = try? JSONEncoder().encode(preferences) { defaults.set(encoded, forKey: "preferences.v1") }
     }
 
+    private func pushBackHistory(_ id: String) {
+        guard !id.isEmpty, backStack.last != id else { return }
+        backStack.append(id)
+        if backStack.count > 30 { backStack.removeFirst(backStack.count - 30) }
+    }
+
     func next(now: Date = Date()) {
         guard let selection = PoemSelection.next(from: poems, preferences: preferences) else { return }
+        if selection.id != preferences.currentID { pushBackHistory(preferences.currentID) }
         var updated = preferences
         updated.currentID = selection.id
         updated.usedIDs = selection.used
         updated.lastChange = now
         preferences = updated
+    }
+
+    func previous(now: Date = Date()) {
+        let validIDs = Set(poems.map(\.id))
+        while let prior = backStack.popLast() {
+            if validIDs.contains(prior) && prior != preferences.currentID {
+                var updated = preferences
+                updated.currentID = prior
+                updated.lastChange = now
+                preferences = updated
+                return
+            }
+        }
     }
 
     func checkRotation(now: Date = Date()) {
@@ -68,6 +92,7 @@ final class PoemStore: ObservableObject {
     }
 
     func select(_ poem: Poem) {
+        if poem.id != preferences.currentID { pushBackHistory(preferences.currentID) }
         var updated = preferences
         updated.currentID = poem.id
         updated.lastChange = Date()
@@ -79,6 +104,25 @@ final class PoemStore: ObservableObject {
         let id = (poem ?? current).id
         if preferences.favoriteIDs.contains(id) { preferences.favoriteIDs.remove(id) }
         else { preferences.favoriteIDs.insert(id) }
+    }
+
+    func toggleHidden(_ poem: Poem? = nil) {
+        let target = poem ?? current
+        var updated = preferences
+        var hidden = updated.hidden
+        let hiding: Bool
+        if hidden.contains(target.id) {
+            hidden.remove(target.id)
+            hiding = false
+        } else {
+            hidden.insert(target.id)
+            hiding = true
+        }
+        updated.hiddenIDs = hidden.isEmpty ? nil : hidden
+        preferences = updated
+        if hiding && target.id == current.id {
+            next()
+        }
     }
 
     func setRotation(_ rotation: Rotation) {
@@ -105,6 +149,7 @@ final class PoemStore: ObservableObject {
         guard customPoems.contains(where: { $0.id == poem.id }) else { return }
         customPoems.removeAll { $0.id == poem.id }
         saveCustomPoems()
+        backStack.removeAll { $0 == poem.id }
         var updated = preferences
         updated.sanitize(validIDs: Set(poems.map(\.id)))
         preferences = updated

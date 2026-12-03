@@ -68,25 +68,87 @@ FAMILIAR_OPENINGS = '''明月几时有 十年生死两茫茫 大江东去 莫听
 山一程水一程 塞下秋来风景异 怒发冲冠 花褪残红青杏小 对潇潇暮雨洒江天'''.split()
 
 BAD_TEXT = re.compile(r'[□■�◆◇○〇]|[A-Za-z0-9]|缺[字文]|此下原缺|原文缺|阙[字文]|（|\(|\[|按：')
-CEREMONIAL = re.compile(r'圣寿|万寿|祝寿|寿筵|寿觞|寿星|寿酒|椿龄|皇图|郊祀|宗祀|圣德|皇恩|睿化|祀事|荐享|庆诞|诞辰|天子万年')
-IMAGES = '山水云月风雨雪霜露烟柳花竹松江湖溪泉海潮舟帆星天雁鸥鹤梅荷桂兰菊莲苔枫庭窗灯酒茶琴梦秋春暮晚夜晓落日黄昏清影斜阳微凉流水归去闲愁故人相思浮生人间岁月江南青山明月东风'.split()
-IMAGE_PHRASES = ['清风','明月','青山','江南','流水','归去','故人','相思','浮生','人间','岁月','黄昏','斜阳','落花','扁舟','烟雨','一笑','闲云','清欢','白云','春风','秋声','夜雨','万里']
+CEREMONIAL = re.compile(
+    r'圣寿|万寿|祝寿|寿筵|寿觞|寿星|寿酒|寿乡|南阳寿|千岁寿|千秋寿|椿龄|皇图|郊祀|宗祀|'
+    r'圣德|皇恩|睿化|祀事|荐享|庆诞|诞辰|天子万年|初度|称觞|仙翁初度|长生海里|蟠桃.*(?:寿|千秋|长生|花迟)'
+)
+YUEFU_PREFIX = re.compile(r'^(?:杂曲歌辞|相和歌辞|琴曲歌辞|横吹曲辞|清商曲辞|舞曲歌辞|鼓吹曲辞|杂歌谣辞|近代曲辞|新乐府辞)\s+')
+IMAGE_CHARS = '山水云月风雨雪烟花竹松江湖溪泉海潮舟帆星雁梅荷桂菊苔庭窗灯酒茶琴梦秋春暮晚夜晓'
+IMAGE_PHRASES = ['清风','明月','青山','江南','流水','归去','故人','相思','浮生','人间','岁月','黄昏','斜阳','落花','扁舟','烟雨','一笑','闲云','清欢','白云','春风','秋声','夜雨','万里','梨花','疏影','寒梅','江楼']
+SHEN_TO_CHEN = re.compile(r'沈(?=[香沈醉吟思水恨烟雾冥沦埋檀鱼腰睡酣浮])|(?<=[西雨浮深陆])沈')
+VARIANT_MAP = str.maketrans({'翦': '剪', '猨': '猿', '鏁': '锁', '馀': '余'})
+QUESTION_TAIL = re.compile(
+    r'(?:几时休|知否|魂归否|相忆否|记得否|何处去|何处寻|在何处|家何处|待何时|'
+    r'何事泪纵横|谁系兰舟|何日去|归何处|知为谁裂|谁与共|谁得知|更何之|复何求|能几日|谁同醉)([。])$'
+)
+KNOWN_AUTHOR_PRIORITY = {
+    '赤壁': '杜牧',
+    '和晋陵陆丞早春游望': '杜审言',
+    '新年作': '刘长卿',
+    '清平乐·留春不住': '王安国',
+    '点绛唇·新月娟娟': '汪藻',
+    '蝶恋花·槛菊愁烟兰泣露': '晏殊',
+    '鹊踏枝·槛菊愁烟兰泣露': '晏殊',
+    '临江仙·身外闲愁空满眼': '晏几道',
+}
 
 def norm(text):
     return re.sub(r'[^\u3400-\u9fff]', '', text)
 
+def normalize_variants(text):
+    return SHEN_TO_CHEN.sub('沉', text).translate(VARIANT_MAP)
+
+def clean_title(title):
+    cleaned = YUEFU_PREFIX.sub('', title).strip()
+    return cleaned or title.strip()
+
+def polish_punctuation(text):
+    return QUESTION_TAIL.sub('？', text)
+
 def paragraphs(record):
     return [str(p).strip().replace('　', '').replace(' ', '') for p in record.get('paragraphs', record.get('para', [])) if str(p).strip()]
 
-def score_quote(text):
+def score_quote(text, unit_count=1, units=None, repeat_chars=0):
     chars = norm(text)
-    score = sum(chars.count(c) * 1.2 for c in '山水云月风雨雪烟花竹松江湖溪泉海潮舟帆星雁梅荷桂菊苔庭窗灯酒茶琴梦秋春暮晚夜晓')
-    score += sum(chars.count(word) * 2.5 for word in IMAGE_PHRASES)
-    score += max(0, 6 - abs(len(chars) - 16) * 0.35)
-    if len(chars) < 10: score -= 15
-    if len(chars) > 28: score -= (len(chars) - 28) * 1.7
-    if CEREMONIAL.search(text): score -= 30
+    length = len(chars)
+    if length == 0:
+        return -100.0
+    effective_length = max(1, length - repeat_chars)
+    raw_imagery = sum(chars.count(c) * 1.2 for c in IMAGE_CHARS)
+    raw_imagery += sum(chars.count(word) * 2.5 for word in IMAGE_PHRASES)
+    # Normalize imagery by length so concatenating 3-4 sentences cannot brute-force a higher score.
+    score = raw_imagery / ((max(12, effective_length) / 14.0) ** 0.68)
+    # Sweet spot for desktop display: 12-18 Hanzi (one couplet or one complete ci phrase).
+    score += max(0.0, 6.5 - abs(effective_length - 15) * 0.45)
+    if unit_count == 1 and 10 <= effective_length <= 20:
+        score += 2.6
+    if length < 10:
+        score -= 15.0
+    if effective_length > 18:
+        score -= (effective_length - 18) * 0.85
+    if effective_length > 22:
+        score -= (effective_length - 22) * 1.8
+    if units and len(units) >= 2:
+        last_len = len(norm(units[-1]))
+        prefix_len = sum(len(norm(u)) for u in units[:-1])
+        first_len = len(norm(units[0]))
+        suffix_len = sum(len(norm(u)) for u in units[1:])
+        # Avoid dragging an isolated 1-4 char opening stub from the next stanza/sentence.
+        if last_len <= 4 and prefix_len >= 10:
+            score -= 22.0
+        if first_len <= 3 and suffix_len >= 10:
+            score -= 14.0
+        if len(units) >= 3 and length > 20:
+            score -= 6.0
+    if CEREMONIAL.search(text):
+        score -= 30.0
     return score
+
+def is_regular_couplet_poem(sentences):
+    if len(sentences) < 2:
+        return False
+    lengths = [len(norm(s)) for s in sentences]
+    return all(l == 10 for l in lengths) or all(l == 14 for l in lengths)
 
 def join_refrains(sentences):
     phrases = [norm(sentence) for sentence in sentences]
@@ -114,19 +176,33 @@ def join_refrains(sentences):
             pending = ''
     return units
 
-def best_quote(sentences, keeping=None):
+def best_quote(sentences, keeping=None, regular_poem=False):
     candidates = []
+    max_span = 1 if regular_poem else 3
     for start in range(len(sentences)):
-        for end in range(start + 1, min(start + 4, len(sentences)) + 1):
-            text = ''.join(sentences[start:end])
+        for end in range(start + 1, min(start + max_span, len(sentences)) + 1):
+            chunk = sentences[start:end]
+            text = ''.join(chunk)
             length = len(norm(text))
-            if 10 <= length <= 32 and len(text) <= 48:
-                candidates.append(text)
+            # Allow a single pre-joined refrain unit up to 32 chars, but cap multi-unit concatenations at 24.
+            max_chars = 32 if (end - start == 1 or keeping is not None) else 24
+            if 10 <= length <= max_chars and len(text) <= 44:
+                candidates.append((text, chunk))
+    if not candidates:
+        for start in range(len(sentences)):
+            for end in range(start + 1, min(start + 4, len(sentences)) + 1):
+                chunk = sentences[start:end]
+                text = ''.join(chunk)
+                length = len(norm(text))
+                if 8 <= length <= 32 and len(text) <= 48:
+                    candidates.append((text, chunk))
     if keeping is not None:
-        kept = [text for text in candidates if keeping in norm(text)]
+        kept = [text for text, _ in candidates if keeping in norm(text)]
         if kept:
             return min(kept, key=len)
-    return max(candidates, key=score_quote, default=None)
+    if not candidates:
+        return None
+    return max(candidates, key=lambda item: score_quote(item[0], unit_count=len(item[1]), units=item[1]))[0]
 
 def choose_quote(author, full_text):
     joined = full_text.replace('\n', '')
@@ -138,29 +214,60 @@ def choose_quote(author, full_text):
         return text, score_quote(text), True
 
     sentences = re.findall(r'[^。！？；]+[。！？；]?', joined)
-    source_quote = best_quote(sentences)
-    if source_quote is None:
-        return None, 0, False
+    regular = is_regular_couplet_poem(sentences)
     units = join_refrains(sentences)
-    quote = best_quote(units, keeping=norm(source_quote)) if units != sentences else source_quote
-    # Keep the source score for corpus selection so editing excerpts does not change the rotation pool.
-    return quote or source_quote, score_quote(source_quote), False
+    if units != sentences:
+        # Preserve refrain structures (e.g. 忆秦娥 / 采桑子叠句) as complete musical pairs.
+        refrain_candidates = []
+        for idx, unit in enumerate(units):
+            if unit not in sentences and idx > 0:
+                prev_unit = units[idx - 1]
+                prev_norm = norm(prev_unit)
+                unit_norm = norm(unit)
+                refrain_len = next(
+                    (k for k in (4, 3, 2) if len(unit_norm) >= k and prev_norm.endswith(unit_norm[:k])),
+                    0,
+                )
+                combined = prev_unit + unit
+                if refrain_len and 10 <= len(norm(combined)) <= 28 and len(combined) <= 36:
+                    refrain_candidates.append((combined, refrain_len))
+        if refrain_candidates:
+            chosen_refrain, rep_len = max(
+                refrain_candidates,
+                key=lambda item: score_quote(item[0], repeat_chars=item[1]),
+            )
+            chosen_score = score_quote(chosen_refrain, repeat_chars=rep_len)
+            source_quote = best_quote(sentences, regular_poem=regular)
+            if source_quote is None or chosen_score >= score_quote(source_quote) - 3.5:
+                return chosen_refrain, chosen_score, False
+        source_quote = best_quote(sentences, regular_poem=regular)
+        if source_quote is None:
+            return None, 0, False
+        quote = best_quote(units, keeping=norm(source_quote), regular_poem=regular)
+        final_quote = polish_punctuation(quote or source_quote)
+        return final_quote, score_quote(source_quote), False
+
+    quote = best_quote(sentences, regular_poem=regular)
+    if quote is None:
+        return None, 0, False
+    final_quote = polish_punctuation(quote)
+    return final_quote, score_quote(final_quote), False
 
 def title_for(record, paras):
-    if record.get('title'): return record['title'].strip()
+    if record.get('title'): return clean_title(record['title'])
     rhythmic = record.get('rhythmic', '').split('・')[0].strip()
     first = re.split(r'[，。、！？；：]', paras[0])[0]
     return rhythmic + ('·' + first if first else '')
 
 def clean(record, collection, dynasty, source, anthology=False):
     author = record.get('author', '').strip()
-    paras = paragraphs(record)
-    if not author or not paras or any(BAD_TEXT.search(p) for p in paras): return None
+    paras = [normalize_variants(p) for p in paragraphs(record)]
+    if not author or author == '不详' or not paras or any(BAD_TEXT.search(p) for p in paras): return None
     # Preserve all source characters; add stanza-end punctuation only when absent.
     paras = [p if p[-1] in '。，；！？：' else p + '。' for p in paras]
     full_text = '\n'.join(paras)
     if not 20 <= len(norm(full_text)) <= 700 or CEREMONIAL.search(full_text): return None
-    title = title_for(record, paras)
+    title = normalize_variants(title_for(record, paras))
     if not title or len(title) > 46: return None
     quote, score, preferred = choose_quote(author, full_text)
     if quote is None: return None
@@ -171,7 +278,131 @@ def clean(record, collection, dynasty, source, anthology=False):
                 isFamiliar=bool(school or any(norm(full_text).startswith(opening) for opening in FAMILIAR_OPENINGS)),
                 _score=score, _preferred=preferred, _anthology=anthology)
 
+def poem_rank(poem):
+    preferred_author = KNOWN_AUTHOR_PRIORITY.get(poem['title'])
+    return (
+        1 if poem.get('sourceCollection') == '原版名篇' else 0,
+        1 if preferred_author and poem['author'] == preferred_author else 0,
+        1 if poem.get('editorPick') or poem.get('_preferred') else 0,
+        1 if poem.get('sourceCollection') in ('唐诗三百首', '宋词三百首') else 0,
+        1 if poem.get('isFamiliar') else 0,
+        len(poem['title']),
+    )
+
+def deduplicate_poems(poems):
+    kept = []
+    by_exact = {}
+    by_anchor = collections.defaultdict(list)
+    ordered = sorted(poems, key=poem_rank, reverse=True)
+    for poem in ordered:
+        key = norm(poem['fullText'])
+        if key in by_exact:
+            target = by_exact[key]
+            target['isFamiliar'] = bool(target.get('isFamiliar') or poem.get('isFamiliar'))
+            if 'editorPick' in target:
+                target['editorPick'] = bool(target.get('editorPick') or poem.get('editorPick'))
+            if not target.get('sourceURL') and poem.get('sourceURL'):
+                target['sourceURL'] = poem['sourceURL']
+            continue
+        anchors = {key[:8], key[-8:], key[len(key) // 2 : len(key) // 2 + 8]}
+        duplicate = None
+        checked_ids = set()
+        for anchor in anchors:
+            for existing in by_anchor[anchor]:
+                eid = existing['id']
+                if eid in checked_ids:
+                    continue
+                checked_ids.add(eid)
+                if difflib.SequenceMatcher(None, norm(existing['fullText']), key).ratio() >= 0.82:
+                    duplicate = existing
+                    break
+            if duplicate is not None:
+                break
+        if duplicate is not None:
+            duplicate['isFamiliar'] = bool(duplicate.get('isFamiliar') or poem.get('isFamiliar'))
+            if 'editorPick' in duplicate:
+                duplicate['editorPick'] = bool(duplicate.get('editorPick') or poem.get('editorPick'))
+            if not duplicate.get('sourceURL') and poem.get('sourceURL'):
+                duplicate['sourceURL'] = poem['sourceURL']
+            continue
+        by_exact[key] = poem
+        for anchor in anchors:
+            by_anchor[anchor].append(poem)
+        kept.append(poem)
+    return kept
+
+def refresh_bundled():
+    """Apply updated cleaning, deduplication, and excerpt rules in-place while preserving IDs."""
+    poems = json.loads((RESOURCES / 'poems.json').read_text(encoding='utf-8'))
+    existing_report = json.loads((RESOURCES / 'corpus-report.json').read_text(encoding='utf-8'))
+    cleaned = []
+    removed_ceremonial = 0
+    removed_unknown = 0
+    resegmented = 0
+
+    for poem in poems:
+        if poem.get('author') == '不详':
+            removed_unknown += 1
+            continue
+        is_legacy = poem.get('sourceCollection') == '原版名篇'
+        if not is_legacy and (CEREMONIAL.search(poem['fullText']) or CEREMONIAL.search(poem['title'])):
+            removed_ceremonial += 1
+            continue
+        updated = dict(poem)
+        updated['title'] = normalize_variants(clean_title(poem['title']))
+        updated['fullText'] = normalize_variants(poem['fullText'])
+        if is_legacy:
+            updated['quote'] = normalize_variants(poem['quote'])
+        else:
+            new_quote, _, preferred = choose_quote(updated['author'], updated['fullText'])
+            if new_quote:
+                if new_quote != poem['quote']:
+                    resegmented += 1
+                updated['quote'] = new_quote
+            else:
+                updated['quote'] = normalize_variants(poem['quote'])
+            if preferred:
+                updated['editorPick'] = True
+        cleaned.append(updated)
+
+    deduped = deduplicate_poems(cleaned)
+    # Preserve original ordering semantics: editor picks first, then author/title, legacy at end.
+    legacy = [p for p in deduped if p.get('sourceCollection') == '原版名篇']
+    non_legacy = [p for p in deduped if p.get('sourceCollection') != '原版名篇']
+    legacy_order = {p['id']: i for i, p in enumerate(poems) if p.get('sourceCollection') == '原版名篇'}
+    legacy.sort(key=lambda p: legacy_order.get(p['id'], 9999))
+    non_legacy.sort(key=lambda p: (not bool(p.get('editorPick')), p['author'], p['title']))
+    result = non_legacy + legacy
+
+    if len(result) < 4000:
+        raise RuntimeError(f'Too few works after refresh: {len(result)}')
+    if len({p['id'] for p in result}) != len(result):
+        raise RuntimeError('Duplicate IDs')
+    for p in result:
+        if norm(p['quote']) not in norm(p['fullText']):
+            raise RuntimeError(f"Quote not in source: {p['id']}")
+
+    (RESOURCES / 'poems.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    report = {
+        'total': len(result),
+        'authors': len({p['author'] for p in result}),
+        'discovery': sum(not p.get('isFamiliar') for p in result),
+        'classics': sum(bool(p.get('isFamiliar')) for p in result),
+        'editorPicks': sum(bool(p.get('editorPick')) for p in result),
+        'collections': dict(collections.Counter(p['sourceCollection'] for p in result)),
+        'sources': existing_report.get('sources', []),
+        'method': '名家词作按完整性、适合桌面摘句的长度和意象密度排序，近体诗按单联摘取并避免跨韵断尾；每位词人别集最多45篇，合集与纳兰词另计。',
+    }
+    (RESOURCES / 'corpus-report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    print(f'Refreshed {len(result)} works (resegmented={resegmented}, removed_ceremonial={removed_ceremonial}, removed_unknown={removed_unknown}, deduped={len(cleaned) - len(deduped)})')
+    print(json.dumps({k: v for k, v in report.items() if k != 'sources'}, ensure_ascii=False, indent=2))
+
 def main():
+    import sys
+    if '--refresh-bundled' in sys.argv:
+        refresh_bundled()
+        return
+
     subprocess.run(['xcrun', 'swiftc', '-module-cache-path', str(ROOT / 'work/ModuleCache'),
                     str(ROOT / 'Scripts/simplify.swift'), '-o', str(ROOT / 'work/SimplifyText')], check=True)
     manifest = json.loads((CACHE / 'manifest.json').read_text())
@@ -189,10 +420,7 @@ def main():
     legacy = json.loads((RESOURCES / 'introductory-poems.json').read_text())
     for p in legacy:
         p.update(isFamiliar=True, sourceCollection='原版名篇')
-    seen_full = {norm(p['fullText']): p for p in legacy}
-    seen_heads = collections.defaultdict(list)
-    for p in legacy: seen_heads[(p['author'], norm(p['fullText'])[:16])].append(p)
-    all_candidates = []
+    all_candidates = list(legacy)
     for name in ['songci-300.json', 'tang-300.json', 'nalan.json']:
         collection, dynasty = {'songci-300.json': ('宋词三百首', '宋'), 'tang-300.json': ('唐诗三百首', '唐'), 'nalan.json': ('纳兰词', '清')}[name]
         for record in data[name]:
@@ -205,29 +433,13 @@ def main():
             poem = clean(record, '宋词别集', '宋', source(name))
             if poem: all_candidates.append(poem)
 
-    # Keep original IDs and favorites, consolidate variants and anthology overlap.
-    unique = {}
-    for poem in all_candidates:
-        key = norm(poem['fullText'])
-        if key in seen_full:
-            seen_full[key].setdefault('sourceURL', poem['sourceURL'])
-            continue
-        near_matches = seen_heads[(poem['author'], key[:16])]
-        near = next((p for p in near_matches if difflib.SequenceMatcher(None, norm(p['fullText']), key).ratio() >= 0.88), None)
-        if near:
-            if not near.get('sourceURL'): near['sourceURL'] = poem['sourceURL']
-            if '_preferred' in near: near['_preferred'] |= poem['_preferred']
-            continue
-        previous = unique.get(key)
-        if previous:
-            previous['isFamiliar'] |= poem['isFamiliar']
-            previous['_preferred'] |= poem['_preferred']
-            continue
-        unique[key] = poem
-        seen_heads[(poem['author'], key[:16])].append(poem)
+    deduped = deduplicate_poems(all_candidates)
+    legacy_kept = [p for p in deduped if p.get('sourceCollection') == '原版名篇']
+    others = [p for p in deduped if p.get('sourceCollection') != '原版名篇']
+
     by_author = collections.defaultdict(list)
     fixed = []
-    for poem in unique.values():
+    for poem in others:
         if poem['_anthology'] or poem['dynasty'] == '清': fixed.append(poem)
         else: by_author[poem['author']].append(poem)
     selected = fixed[:]
@@ -240,7 +452,7 @@ def main():
         p['editorPick'] = p.pop('_preferred')
         p.pop('_score')
         p.pop('_anthology')
-    result = selected + legacy
+    result = selected + legacy_kept
     if len(result) < 2000: raise RuntimeError(f'Too few works: {len(result)}')
     if len({p['id'] for p in result}) != len(result): raise RuntimeError('Duplicate IDs')
     for p in result:
@@ -253,7 +465,7 @@ def main():
         'editorPicks': sum(p.get('editorPick', False) for p in result),
         'collections': dict(collections.Counter(p['sourceCollection'] for p in result)),
         'sources': manifest,
-        'method': '名家词作按完整性、适合桌面摘句的长度和意象排序，每位词人别集最多45篇；合集与纳兰词另计。不是逐篇人工校勘，也不按冷门程度客观评级。',
+        'method': '名家词作按完整性、适合桌面摘句的长度和意象密度排序，近体诗按单联摘取并避免跨韵断尾；每位词人别集最多45篇，合集与纳兰词另计。',
     }
     (RESOURCES / 'corpus-report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
     print(json.dumps({k:v for k,v in report.items() if k != 'sources'},ensure_ascii=False,indent=2))
@@ -261,3 +473,4 @@ def main():
     for p in result[:30]: print(p['author'], p['title'], p['quote'])
 
 if __name__ == '__main__': main()
+

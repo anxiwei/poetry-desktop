@@ -73,8 +73,14 @@ final class PoemCanvas: NSView {
     var poem: Poem
     var preferences: Preferences
     var previewWallpaper: NSImage?
+    var forceNightOverride: Bool?
+    var showFooterOverride: Bool?
     override var isOpaque: Bool { preferences.mode == .artwork || previewWallpaper != nil }
     override var acceptsFirstResponder: Bool { false }
+
+    static var isSystemDarkMode: Bool {
+        UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
+    }
 
     init(poem: Poem, preferences: Preferences) {
         self.poem = poem
@@ -84,19 +90,44 @@ final class PoemCanvas: NSView {
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
 
+    private func resolvedAtmosphere() -> AtmosphereStyle {
+        let shouldForceNight = forceNightOverride ?? (preferences.adaptsSystemAppearance && Self.isSystemDarkMode)
+        if preferences.adaptsAtmosphere {
+            return PoemAtmosphere.resolve(poem, forceNight: shouldForceNight)
+        }
+        let theme = preferences.theme
+        if shouldForceNight && theme != .night {
+            let mood: PoeticMood = theme == .sand ? .autumn : .mountain
+            return PoemAtmosphere.style(for: mood, night: true)
+        }
+        let mood: PoeticMood = theme == .night ? .moon : (theme == .sand ? .autumn : .mountain)
+        return AtmosphereStyle(mood: mood, isNight: theme == .night,
+                               skyHex: theme.backgroundHex, backgroundHex: theme.backgroundHex,
+                               foregroundHex: theme.foregroundHex, mountainHex: theme.mountainHex,
+                               waterHex: theme.mountainHex, accentHex: theme.mountainHex)
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         NSColor.clear.setFill()
         bounds.fill(using: .copy)
         guard bounds.width > 0 && bounds.height > 0 else { return }
+        let style = resolvedAtmosphere()
+        let isVertical = preferences.layout == .vertical
         if preferences.mode == .artwork {
-            if preferences.adaptsAtmosphere {
-                let atmosphere = PoemAtmosphere.resolve(poem)
-                PoeticLandscape.draw(in: bounds, poem: poem, style: atmosphere, watermark: preferences.showWatermark)
-                PoeticLandscape.textClearance(in: bounds, style: atmosphere, position: preferences.position)
-            } else { drawLandscape() }
+            let watermarkLabel = preferences.adaptsAtmosphere ? style.mood.name : preferences.theme.name
+            let showFooter = showFooterOverride ?? preferences.showsFooterBrand
+            PoeticLandscape.draw(in: bounds, poem: poem, style: style,
+                                 watermark: preferences.showWatermark, watermarkText: watermarkLabel,
+                                 showFooter: showFooter, verticalText: isVertical)
+            PoeticLandscape.textClearance(in: bounds, style: style, position: preferences.position)
+        } else if let image = previewWallpaper {
+            drawWallpaper(image)
         }
-        else if let image = previewWallpaper { drawWallpaper(image) }
-        drawPoem()
+        if isVertical {
+            drawVerticalPoem(style: style)
+        } else {
+            drawHorizontalPoem(style: style)
+        }
     }
 
     private func drawWallpaper(_ image: NSImage) {
@@ -107,82 +138,191 @@ final class PoemCanvas: NSView {
                               width: size.width, height: size.height), from: .zero, operation: .sourceOver, fraction: 1)
     }
 
-    private func drawLandscape() {
-        let theme = preferences.theme
-        let mood: PoeticMood = theme == .night ? .moon : (theme == .sand ? .autumn : .mountain)
-        let style = AtmosphereStyle(mood: mood, isNight: theme == .night,
-                                    skyHex: theme.backgroundHex, backgroundHex: theme.backgroundHex,
-                                    foregroundHex: theme.foregroundHex, mountainHex: theme.mountainHex,
-                                    waterHex: theme.mountainHex, accentHex: theme.mountainHex)
-        PoeticLandscape.draw(in: bounds, poem: poem, style: style,
-                             watermark: preferences.showWatermark, watermarkText: theme.name)
-        PoeticLandscape.textClearance(in: bounds, style: style, position: preferences.position)
+    private func textInk(for style: AtmosphereStyle) -> NSColor {
+        if preferences.mode == .overlay {
+            return NSColor(hex: preferences.overlayInk == .light ? "FCFAF4" : "252B28")
+        }
+        return NSColor(hex: style.foregroundHex)
     }
 
-    private func drawPoem() {
+    private func sealColor(for style: AtmosphereStyle) -> NSColor {
+        let darkBackground = (preferences.mode == .artwork && style.isNight)
+            || (preferences.mode == .overlay && preferences.overlayInk == .light)
+        return darkBackground ? NSColor(hex: "9E433B", alpha: 0.88) : NSColor(hex: "B94C42", alpha: 0.92)
+    }
+
+    private func textAttributes(size: CGFloat, color: NSColor, kernFactor: CGFloat = 0.035) -> [NSAttributedString.Key: Any] {
+        var attrs = Typography.inkAttributes(preferences.font, weight: preferences.weight, size: size, color: color)
+        attrs[.kern] = size * kernFactor
+        if preferences.mode == .overlay {
+            let shadow = NSShadow()
+            shadow.shadowColor = NSColor.black.withAlphaComponent(preferences.overlayInk == .light ? 0.45 : 0.14)
+            shadow.shadowBlurRadius = max(2, size * 0.12)
+            shadow.shadowOffset = NSSize(width: 0, height: -1)
+            attrs[.shadow] = shadow
+        }
+        return attrs
+    }
+
+    private func drawHorizontalPoem(style: AtmosphereStyle) {
         let w = bounds.width
         let h = bounds.height
-        let overlay = preferences.mode == .overlay
-        let artworkInk = preferences.adaptsAtmosphere ? PoemAtmosphere.resolve(poem).foregroundHex : preferences.theme.foregroundHex
-        let ink = overlay ? NSColor(hex: preferences.overlayInk == .light ? "FCFAF4" : "252B28") : NSColor(hex: artworkInk)
-        let maxWidth = w * 0.79
+        let ink = textInk(for: style)
+        let leftAligned = preferences.alignment == .left
+        let maxWidth = leftAligned ? w * 0.62 : w * 0.76
         let baseSize = w * 0.034 * preferences.fontScale
-        var lines = poem.quote.split(separator: "\n").map(String.init)
-        var fontSize = baseSize
+        var lines = PoemLineFormatter.formatLines(
+            quote: poem.quote,
+            layout: .horizontal,
+            minimalPunctuation: preferences.usesMinimalPunctuation
+        )
+        if lines.isEmpty { lines = [poem.quote] }
 
-        func attributes(_ size: CGFloat) -> [NSAttributedString.Key: Any] {
-            var attrs = Typography.inkAttributes(preferences.font, weight: preferences.weight, size: size, color: ink)
-            attrs[.kern] = size * 0.035
-            if overlay {
-                let shadow = NSShadow()
-                shadow.shadowColor = NSColor.black.withAlphaComponent(preferences.overlayInk == .light ? 0.45 : 0.12)
-                shadow.shadowBlurRadius = max(2, size * 0.12)
-                shadow.shadowOffset = NSSize(width: 0, height: -1)
-                attrs[.shadow] = shadow
-            }
-            return attrs
-        }
-        let initialWidth = lines.map { ($0 as NSString).size(withAttributes: attributes(baseSize)).width }.max() ?? 0
-        if initialWidth > maxWidth && lines.count == 1 {
-            // Break at a natural caesura before making long lines smaller.
-            let quote = poem.quote
-            let punctuation = quote.indices.filter { "，。；！？、".contains(quote[$0]) }
-            if let midpoint = punctuation.min(by: { abs(quote.distance(from: quote.startIndex, to: $0) - quote.count / 2) < abs(quote.distance(from: quote.startIndex, to: $1) - quote.count / 2) }), quote.index(after: midpoint) != quote.endIndex {
-                lines = [String(quote[...midpoint]), String(quote[quote.index(after: midpoint)...])]
-            }
-        }
-        let widest = lines.map { ($0 as NSString).size(withAttributes: attributes(fontSize)).width }.max() ?? 1
+        var fontSize = baseSize
+        let widest = lines.map { ($0 as NSString).size(withAttributes: textAttributes(size: fontSize, color: ink)).width }.max() ?? 1
         if widest > maxWidth { fontSize *= maxWidth / widest }
-        let lineHeight = fontSize * 1.5
+        let lineHeight = fontSize * 1.52
         let totalHeight = CGFloat(lines.count) * lineHeight
         let centerY = h * preferences.position.verticalFraction
+        let anchorX = w * preferences.alignment.horizontalFraction
+        let minMargin = w * 0.06
+        let attrs = textAttributes(size: fontSize, color: ink)
+
         for (index, line) in lines.enumerated() {
-            let attrs = attributes(fontSize)
-            let size = (line as NSString).size(withAttributes: attrs)
+            let nsLine = line as NSString
+            let size = nsLine.size(withAttributes: attrs)
+            // Optical centering: hang trailing punctuation slightly past center so glyphs look balanced.
+            var opticalShift: CGFloat = 0
+            if let last = line.last, PoemLineFormatter.hangingPunctuation.contains(last) {
+                let punctWidth = (String(last) as NSString).size(withAttributes: attrs).width
+                opticalShift = punctWidth * 0.42
+            }
+            let rawX = anchorX - size.width / 2 + opticalShift
+            let x = max(minMargin, min(w - minMargin - size.width, rawX))
             let y = centerY + totalHeight / 2 - CGFloat(index + 1) * lineHeight
-            (line as NSString).draw(at: NSPoint(x: (w - size.width) / 2, y: y), withAttributes: attrs)
+            nsLine.draw(at: NSPoint(x: x, y: y), withAttributes: attrs)
         }
 
         let smallSize = w * 0.0135 * min(1.3, preferences.fontScale)
-        var attrs = Typography.inkAttributes(preferences.font, weight: preferences.weight, size: smallSize, color: ink.withAlphaComponent(0.88))
-        attrs[.kern] = smallSize * 0.06
-        let title = "「\(poem.title)」" as NSString
+        let titleAttrs = textAttributes(size: smallSize, color: ink.withAlphaComponent(0.86), kernFactor: 0.06)
+        let title = "《\(poem.compactTitle)》" as NSString
         let author = poem.author as NSString
-        let titleSize = title.size(withAttributes: attrs)
-        let authorAttrs = Typography.inkAttributes(preferences.font, weight: preferences.weight, size: smallSize * 0.9, color: NSColor(hex: "FFF8EB"))
+        let titleSize = title.size(withAttributes: titleAttrs)
+        var authorAttrs = Typography.inkAttributes(preferences.font, weight: preferences.weight, size: smallSize * 0.88, color: NSColor(hex: "FFF8EB"))
+        authorAttrs[.kern] = smallSize * 0.07
         let authorSize = author.size(withAttributes: authorAttrs)
-        let pad = smallSize * 0.32
-        let sealWidth = authorSize.width + pad * 2
-        let sealHeight = smallSize * 1.38
-        let gap = smallSize * 0.65
+        let padX = smallSize * 0.44
+        let sealWidth = authorSize.width + padX * 2
+        let sealHeight = smallSize * 1.42
+        let gap = smallSize * 0.60
         let groupWidth = titleSize.width + gap + sealWidth
-        let x = (w - groupWidth) / 2
-        let y = centerY - totalHeight / 2 - fontSize * 0.65 - sealHeight
-        title.draw(at: NSPoint(x: x, y: y + (sealHeight - titleSize.height) / 2), withAttributes: attrs)
+        let rawGroupX = anchorX - groupWidth / 2
+        let x = max(minMargin, min(w - minMargin - groupWidth, rawGroupX))
+        let y = centerY - totalHeight / 2 - fontSize * 0.62 - sealHeight
+        title.draw(at: NSPoint(x: x, y: y + (sealHeight - titleSize.height) / 2), withAttributes: titleAttrs)
         let seal = NSRect(x: x + titleSize.width + gap, y: y, width: sealWidth, height: sealHeight)
-        NSColor(hex: "B94C42", alpha: 0.94).setFill()
-        NSBezierPath(roundedRect: seal, xRadius: smallSize * 0.1, yRadius: smallSize * 0.1).fill()
+        sealColor(for: style).setFill()
+        NSBezierPath(roundedRect: seal, xRadius: smallSize * 0.14, yRadius: smallSize * 0.14).fill()
         author.draw(at: NSPoint(x: seal.midX - authorSize.width / 2, y: seal.midY - authorSize.height / 2), withAttributes: authorAttrs)
+    }
+
+    private func drawVerticalPoem(style: AtmosphereStyle) {
+        let w = bounds.width
+        let h = bounds.height
+        let ink = textInk(for: style)
+        var columns = PoemLineFormatter.formatLines(
+            quote: poem.quote,
+            layout: .vertical,
+            minimalPunctuation: preferences.usesMinimalPunctuation
+        )
+        if columns.isEmpty { columns = [poem.quote] }
+
+        let maxColumnChars = columns.map { $0.count }.max() ?? 1
+        let maxColumnHeight = h * 0.64
+        var fontSize = min(w, h) * 0.052 * preferences.fontScale
+        let estimatedHeight = CGFloat(maxColumnChars) * fontSize * 1.15
+        if estimatedHeight > maxColumnHeight {
+            fontSize *= maxColumnHeight / estimatedHeight
+        }
+        let colStep = fontSize * 1.68
+        let charStep = fontSize * 1.14
+        let smallSize = max(11, fontSize * 0.36)
+        let attributionColWidth = smallSize * 1.9
+        let bodyWidth = CGFloat(columns.count) * colStep
+        let totalBlockWidth = bodyWidth + attributionColWidth + fontSize * 0.55
+
+        let anchorX = w * preferences.alignment.horizontalFraction
+        let minMargin = w * 0.08
+        let blockLeft = max(minMargin, min(w - minMargin - totalBlockWidth, anchorX - totalBlockWidth / 2))
+        let rightmostColX = blockLeft + totalBlockWidth - colStep * 0.5
+
+        let colHeights: [CGFloat] = columns.map { col in
+            col.reduce(CGFloat(0)) { acc, ch in
+                if ch == " " || ch == "　" { return acc + fontSize * 0.45 }
+                if "，。！？；".contains(ch) { return acc + fontSize * 0.68 }
+                return acc + charStep
+            }
+        }
+        let tallest = colHeights.max() ?? fontSize
+        let rawCenterY = h * preferences.position.verticalFraction
+        let topY = min(h * 0.86, max(h * 0.18 + tallest, rawCenterY + tallest / 2))
+        let attrs = textAttributes(size: fontSize, color: ink, kernFactor: 0)
+        let punctAttrs = textAttributes(size: fontSize * 0.78, color: ink.withAlphaComponent(0.86), kernFactor: 0)
+
+        for (colIndex, col) in columns.enumerated() {
+            let colCenterX = rightmostColX - CGFloat(colIndex) * colStep
+            var cursorY = topY
+            for ch in col {
+                if ch == " " || ch == "　" {
+                    cursorY -= fontSize * 0.45
+                    continue
+                }
+                let isPunct = "，。！？；".contains(ch)
+                let activeAttrs = isPunct ? punctAttrs : attrs
+                let glyph = String(ch) as NSString
+                let size = glyph.size(withAttributes: activeAttrs)
+                let step = isPunct ? fontSize * 0.68 : charStep
+                let xOffset: CGFloat = isPunct ? fontSize * 0.24 : 0
+                let drawY = cursorY - step + (step - size.height) / 2
+                glyph.draw(at: NSPoint(x: colCenterX - size.width / 2 + xOffset, y: drawY), withAttributes: activeAttrs)
+                cursorY -= step
+            }
+        }
+
+        // Draw vertical title and traditional vertical vermilion seal on the left side.
+        let attrColX = blockLeft + attributionColWidth * 0.5
+        let titleChars = Array("︽\(poem.compactTitle)︾")
+        let titleAttrs = textAttributes(size: smallSize, color: ink.withAlphaComponent(0.84), kernFactor: 0)
+        let titleStep = smallSize * 1.15
+        let authorChars = Array(poem.author)
+        let authorAttrs = Typography.inkAttributes(preferences.font, weight: preferences.weight, size: smallSize * 0.88, color: NSColor(hex: "FFF8EB"))
+        let authorStep = smallSize * 0.98
+        let sealPadY = smallSize * 0.36
+        let sealWidth = smallSize * 1.48
+        let sealHeight = CGFloat(authorChars.count) * authorStep + sealPadY * 2
+        let titleHeight = CGFloat(titleChars.count) * titleStep
+        let attrTotalHeight = titleHeight + smallSize * 0.8 + sealHeight
+        let attrTopY = min(topY - fontSize * 0.35, max(h * 0.14 + attrTotalHeight, topY - tallest + attrTotalHeight))
+
+        var cursorY = attrTopY
+        for ch in titleChars {
+            let glyph = String(ch) as NSString
+            let size = glyph.size(withAttributes: titleAttrs)
+            glyph.draw(at: NSPoint(x: attrColX - size.width / 2, y: cursorY - titleStep + (titleStep - size.height) / 2), withAttributes: titleAttrs)
+            cursorY -= titleStep
+        }
+
+        let sealTop = cursorY - smallSize * 0.7
+        let seal = NSRect(x: attrColX - sealWidth / 2, y: sealTop - sealHeight, width: sealWidth, height: sealHeight)
+        sealColor(for: style).setFill()
+        NSBezierPath(roundedRect: seal, xRadius: smallSize * 0.16, yRadius: smallSize * 0.16).fill()
+        var authorY = seal.maxY - sealPadY
+        for ch in authorChars {
+            let glyph = String(ch) as NSString
+            let size = glyph.size(withAttributes: authorAttrs)
+            glyph.draw(at: NSPoint(x: seal.midX - size.width / 2, y: authorY - authorStep + (authorStep - size.height) / 2), withAttributes: authorAttrs)
+            authorY -= authorStep
+        }
     }
 
     func png(size: NSSize, scale: CGFloat = 2) -> Data? {

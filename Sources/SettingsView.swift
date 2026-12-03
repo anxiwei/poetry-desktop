@@ -63,7 +63,7 @@ struct SettingsView: View {
                 Button(store.preferences.visible ? "隐藏桌面显示" : "显示在桌面") { store.preferences.visible.toggle() }
                     .buttonStyle(.borderless).font(.system(size: 11))
                 Text("·").foregroundStyle(.tertiary)
-                Text("v1.4").font(.system(size: 11)).foregroundStyle(.tertiary)
+                Text("v\(appVersion)").font(.system(size: 11)).foregroundStyle(.tertiary)
             }.padding(.horizontal, 30).padding(.vertical, 14)
         }
         .background(paper)
@@ -84,7 +84,7 @@ struct SettingsView: View {
                 HStack {
                     sectionLabel("桌面预览")
                     Spacer()
-                    Text(store.preferences.mode == .artwork ? (store.preferences.adaptsAtmosphere ? PoemAtmosphere.resolve(store.current).caption : store.preferences.theme.subtitle) : "诗句轻轻落在原来的壁纸上")
+                    Text(store.preferences.mode == .artwork ? (store.preferences.adaptsAtmosphere ? PoemAtmosphere.resolve(store.current, forceNight: store.preferences.adaptsSystemAppearance && PoemCanvas.isSystemDarkMode).caption : store.preferences.theme.subtitle) : "诗句轻轻落在原来的壁纸上")
                         .font(.system(size: 10)).foregroundStyle(.secondary)
                 }
                 CanvasPreview(poem: store.current, preferences: store.preferences, wallpaper: wallpaper)
@@ -106,12 +106,17 @@ struct SettingsView: View {
                             .foregroundStyle(store.isFavorite ? accent : .secondary)
                     }.buttonStyle(.plain).help("收藏这首诗").accessibilityLabel("收藏当前诗词")
                 }.padding(.top, 4)
-                HStack(spacing: 12) {
-                    Button { store.next() } label: { Label("换一首", systemImage: "arrow.triangle.2.circlepath").frame(width: 95) }
+                HStack(spacing: 10) {
+                    Button { store.next() } label: { Label("换一首", systemImage: "arrow.triangle.2.circlepath").frame(width: 92) }
                         .buttonStyle(.borderedProminent).controlSize(.large)
                         .accessibilityIdentifier("nextPoem")
+                    Button { store.previous() } label: { Image(systemName: "arrow.uturn.backward") }
+                        .buttonStyle(.bordered).controlSize(.large).disabled(!store.canGoBack)
+                        .help("回到上一首").accessibilityLabel("上一首")
                     Button("读全诗") { selectedPoem = store.current }.buttonStyle(.bordered).controlSize(.large)
                     Spacer()
+                    Button { store.toggleHidden() } label: { Image(systemName: "eye.slash") }
+                        .buttonStyle(.borderless).help("不再轮换这首诗").accessibilityLabel("隐藏当前诗词")
                     Button { onExport() } label: { Image(systemName: "square.and.arrow.down") }
                         .buttonStyle(.borderless).help("导出当前画面为壁纸").accessibilityLabel("导出壁纸")
                 }
@@ -120,7 +125,7 @@ struct SettingsView: View {
             }.frame(maxWidth: .infinity)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 19) {
+                VStack(alignment: .leading, spacing: 18) {
                     setting("显示方式") {
                         Picker("显示方式", selection: $store.preferences.mode) {
                             ForEach(DesktopMode.allCases) { Text($0.name).tag($0) }
@@ -129,12 +134,14 @@ struct SettingsView: View {
                     if store.preferences.mode == .artwork {
                         Toggle("壁纸随诗意变化", isOn: Binding(get: { store.preferences.adaptsAtmosphere }, set: { store.preferences.followsPoem = $0 }))
                             .font(.system(size: 12))
+                        Toggle("深色模式自动夜调", isOn: Binding(get: { store.preferences.adaptsSystemAppearance }, set: { store.preferences.followsSystemDarkMode = $0 }))
+                            .font(.system(size: 12))
                         if store.preferences.adaptsAtmosphere {
-                            let style = PoemAtmosphere.resolve(store.current)
+                            let style = PoemAtmosphere.resolve(store.current, forceNight: store.preferences.adaptsSystemAppearance && PoemCanvas.isSystemDarkMode)
                             HStack(spacing: 10) {
                                 Circle().fill(Color(nsColor: NSColor(hex: style.mountainHex))).frame(width: 20, height: 20)
                                 VStack(alignment: .leading, spacing: 5) {
-                                    Text("此刻：\(style.mood.name)").font(.system(size: 12, weight: .medium))
+                                    Text("此刻：\(style.mood.name)\(style.isNight ? " · 夜" : "")").font(.system(size: 12, weight: .medium))
                                     Text("换诗时，配色与景物一起变化。").font(.system(size: 10)).foregroundStyle(.secondary)
                                 }
                             }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
@@ -165,6 +172,11 @@ struct SettingsView: View {
                             }.pickerStyle(.segmented).labelsHidden()
                         }
                     }
+                    setting("排版方向") {
+                        Picker("排版方向", selection: Binding(get: { store.preferences.layout }, set: { store.preferences.layoutDirection = $0 })) {
+                            ForEach(PoemLayout.allCases) { Text($0.name).tag($0) }
+                        }.pickerStyle(.segmented).labelsHidden()
+                    }
                     setting("字体") {
                         Picker("字体", selection: $store.preferences.font) { ForEach(PoemFont.allCases) { Text($0.name).tag($0) } }
                             .pickerStyle(.segmented).labelsHidden()
@@ -174,13 +186,20 @@ struct SettingsView: View {
                             ForEach(PoemWeight.allCases) { Text($0.name).tag($0) }
                         }.pickerStyle(.segmented).labelsHidden()
                     }
-                    setting("诗句位置") {
-                        Picker("诗句位置", selection: $store.preferences.position) { ForEach(PoemPosition.allCases) { Text($0.name).tag($0) } }
+                    setting("垂直位置") {
+                        Picker("垂直位置", selection: $store.preferences.position) { ForEach(PoemPosition.allCases) { Text($0.name).tag($0) } }
                             .pickerStyle(.segmented).labelsHidden()
+                    }
+                    setting("水平位置") {
+                        Picker("水平位置", selection: Binding(get: { store.preferences.alignment }, set: { store.preferences.horizontalAlignment = $0 })) {
+                            ForEach(PoemAlignment.allCases) { Text($0.name).tag($0) }
+                        }.pickerStyle(.segmented).labelsHidden()
                     }
                     setting("字号", trailing: "\(Int(store.preferences.fontScale * 100))%") {
                         Slider(value: $store.preferences.fontScale, in: 0.6...1.6, step: 0.05).accessibilityLabel("诗句字号")
                     }
+                    Toggle("极简留白标点", isOn: Binding(get: { store.preferences.usesMinimalPunctuation }, set: { store.preferences.minimalPunctuation = $0 }))
+                        .font(.system(size: 12))
                     Divider().opacity(0.6)
                     setting("轮换诗库", trailing: "\(store.rotationCount) 首") {
                         Picker("轮换诗库", selection: Binding(get: { store.preferences.scope }, set: { store.setReadingScope($0) })) {
@@ -220,12 +239,13 @@ struct SettingsView: View {
     private var library: some View {
         VStack(spacing: 17) {
             HStack(spacing: 14) {
-                TextField("搜索诗句、篇名或作者", text: $search).textFieldStyle(.roundedBorder).frame(maxWidth: 340)
+                TextField("搜索诗句、篇名或作者", text: $search).textFieldStyle(.roundedBorder).frame(maxWidth: 320)
                 Picker("筛选", selection: $filter) {
                     Text("全部").tag(0)
                     Text("收藏 \(store.favoriteCount)").tag(1)
-                    Text("自己添加").tag(2)
-                }.pickerStyle(.segmented).frame(width: 255).labelsHidden()
+                    Text("自选").tag(2)
+                    Text("隐藏 \(store.hiddenCount)").tag(3)
+                }.pickerStyle(.segmented).frame(width: 310).labelsHidden()
                 Spacer()
                 Button { showingAdd = true } label: { Label("添加诗词", systemImage: "plus") }.buttonStyle(.bordered)
             }
@@ -243,7 +263,7 @@ struct SettingsView: View {
                     if filteredPoems.isEmpty {
                         VStack(spacing: 10) {
                             Image(systemName: "book.closed").font(.system(size: 28)).foregroundStyle(.tertiary)
-                            Text(filter == 1 ? "喜欢的诗，点一下爱心就会留在这里。" : "这里还没有诗词。").font(.system(size: 13)).foregroundStyle(.secondary)
+                            Text(filter == 1 ? "喜欢的诗，点一下爱心就会留在这里。" : (filter == 3 ? "还没有隐藏任何诗词。" : "这里还没有诗词。")).font(.system(size: 13)).foregroundStyle(.secondary)
                         }.frame(maxWidth: .infinity).padding(.top, 80)
                     }
                     ForEach(filteredPoems) { poem in
@@ -256,6 +276,9 @@ struct SettingsView: View {
                                 Text(poem.quote.replacingOccurrences(of: "\n", with: "")).font(.system(size: 16, design: .serif))
                                 Text(poem.attribution).font(.system(size: 11)).foregroundStyle(.secondary)
                             }.frame(maxWidth: .infinity, alignment: .leading)
+                            if store.isHidden(poem) {
+                                Button("恢复轮换") { store.toggleHidden(poem) }.buttonStyle(.borderless)
+                            }
                             Button("全文") { selectedPoem = poem }.buttonStyle(.borderless)
                             Button(store.current.id == poem.id ? "正在显示" : "放到桌面") { store.select(poem) }
                                 .buttonStyle(.bordered).disabled(store.current.id == poem.id)
@@ -277,8 +300,12 @@ struct SettingsView: View {
             libraryScope.contains($0) &&
             (filter != 1 || store.preferences.favoriteIDs.contains($0.id)) &&
             (filter != 2 || $0.id.hasPrefix("custom-")) &&
+            (filter != 3 || store.isHidden($0)) &&
             (search.isEmpty || ($0.quote + $0.title + $0.author).localizedCaseInsensitiveContains(search))
         }
+    }
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.5"
     }
     private var screenAspect: CGFloat {
         let frame = NSScreen.screens.first?.frame ?? NSRect(x: 0, y: 0, width: 1600, height: 1000)

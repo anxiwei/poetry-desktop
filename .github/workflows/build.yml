@@ -1,0 +1,51 @@
+name: Build and Test macOS App
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Sources/**'
+      - 'Resources/**'
+      - 'Scripts/**'
+      - 'Tests/**'
+      - '.github/workflows/build.yml'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Python and Swift tests
+        run: bash Scripts/test.sh
+
+      - name: Build macOS arm64 app
+        run: bash Scripts/build.sh
+
+      - name: Smoke-test horizontal, vertical, and night rendering
+        run: |
+          mkdir -p outputs/smoke
+          APP="outputs/诗在桌面.app/Contents/MacOS/PoetryDesktop"
+          "$APP" --render outputs/smoke/horizontal.png --poem corpus-f4d0de34094354d1a6
+          "$APP" --render outputs/smoke/vertical.png --poem wangwei-shanju --layout vertical --minimal-punct
+          "$APP" --render outputs/smoke/night-left.png --poem dumu-shanxing --align left --night
+          ls -lh outputs/smoke/
+
+      - name: Package app archive
+        run: |
+          mkdir -p dist
+          cp docs/downloads/安装说明.txt outputs/安装说明.txt
+          ditto -c -k --sequesterRsrc outputs/诗在桌面.app dist/poetry-desktop-macos-arm64.zip
+          shasum -a 256 dist/poetry-desktop-macos-arm64.zip > dist/poetry-desktop-macos-arm64.zip.sha256
+          cat dist/poetry-desktop-macos-arm64.zip.sha256
+
+      - name: Upload built app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: poetry-desktop-macos-arm64
+          path: |
+            dist/poetry-desktop-macos-arm64.zip
+            dist/poetry-desktop-macos-arm64.zip.sha256
+            outputs/smoke/*.png

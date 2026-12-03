@@ -26,6 +26,15 @@ if let index = CommandLine.arguments.firstIndex(of: "--render"), CommandLine.arg
            let scale = Double(CommandLine.arguments[scaleIndex + 1]), scale.isFinite {
             preferences.fontScale = max(0.6, min(1.6, scale))
         }
+        if let layoutIndex = CommandLine.arguments.firstIndex(of: "--layout"), CommandLine.arguments.count > layoutIndex + 1 {
+            preferences.layoutDirection = PoemLayout(rawValue: CommandLine.arguments[layoutIndex + 1]) ?? .horizontal
+        }
+        if let alignIndex = CommandLine.arguments.firstIndex(of: "--align"), CommandLine.arguments.count > alignIndex + 1 {
+            preferences.horizontalAlignment = PoemAlignment(rawValue: CommandLine.arguments[alignIndex + 1]) ?? .center
+        }
+        if CommandLine.arguments.contains("--minimal-punct") {
+            preferences.minimalPunctuation = true
+        }
         let poem: Poem
         if let poemIndex = CommandLine.arguments.firstIndex(of: "--poem"), CommandLine.arguments.count > poemIndex + 1 {
             poem = poems.first { $0.id == CommandLine.arguments[poemIndex + 1] } ?? poems[0]
@@ -36,10 +45,12 @@ if let index = CommandLine.arguments.firstIndex(of: "--render"), CommandLine.arg
             return value
         }
         let canvas = PoemCanvas(poem: poem, preferences: preferences)
+        if CommandLine.arguments.contains("--night") { canvas.forceNightOverride = true }
+        if CommandLine.arguments.contains("--footer") { canvas.showFooterOverride = true }
         let renderSize = NSSize(width: dimension("--width", fallback: 1600), height: dimension("--height", fallback: 1000))
         guard let png = canvas.png(size: renderSize, scale: 1) else { throw LibraryError.invalidPoem }
         try png.write(to: URL(fileURLWithPath: CommandLine.arguments[index + 1]))
-        print("Rendered: \(poem.title) · \(preferences.adaptsAtmosphere ? PoemAtmosphere.resolve(poem).caption : preferences.theme.name)")
+        print("Rendered: \(poem.title) · \(preferences.adaptsAtmosphere ? PoemAtmosphere.resolve(poem, forceNight: canvas.forceNightOverride ?? false).caption : preferences.theme.name)")
         exit(0)
     } catch { fputs("\(error.localizedDescription)\n", stderr); exit(1) }
 }

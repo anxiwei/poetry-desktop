@@ -1,13 +1,13 @@
 import AppKit
 
 enum PoeticLandscape {
-    static func draw(in bounds: NSRect, poem: Poem, style: AtmosphereStyle, watermark: Bool, watermarkText: String? = nil) {
+    static func draw(in bounds: NSRect, poem: Poem, style: AtmosphereStyle, watermark: Bool, watermarkText: String? = nil, showFooter: Bool = false, verticalText: Bool = false) {
         let w = bounds.width, h = bounds.height
         let seed = PoemAtmosphere.seed(for: poem)
         let sky = NSColor(hex: style.skyHex)
         let base = NSColor(hex: style.backgroundHex)
         NSGradient(starting: sky, ending: base)?.draw(in: bounds, angle: -90)
-        paperGrain(bounds, color: NSColor(hex: style.foregroundHex))
+        paperGrain(bounds, color: NSColor(hex: style.foregroundHex), alpha: 0.028, count: 1400, salt: 17)
 
         switch style.mood {
         case .rain:
@@ -28,14 +28,19 @@ enum PoeticLandscape {
             inkCliffs(bounds, style: style, seed: seed)
         }
 
-        if watermark { drawWatermark(watermarkText ?? style.mood.name, bounds: bounds, style: style) }
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: w * 0.0065), .kern: w * 0.0013,
-            .foregroundColor: NSColor(hex: style.foregroundHex, alpha: 0.25)
-        ]
-        let footer = "诗 在 桌 面" as NSString
-        let size = footer.size(withAttributes: attrs)
-        footer.draw(at: NSPoint(x: (w - size.width) / 2, y: h * 0.075), withAttributes: attrs)
+        // Subtle paper fiber pass over landscape elements to unify vector layers and break gradient banding.
+        paperGrain(bounds, color: NSColor(hex: style.foregroundHex), alpha: style.isNight ? 0.022 : 0.018, count: 1100, salt: 97)
+
+        if watermark { drawWatermark(watermarkText ?? style.mood.name, bounds: bounds, style: style, verticalText: verticalText) }
+        if showFooter {
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: w * 0.0065), .kern: w * 0.0013,
+                .foregroundColor: NSColor(hex: style.foregroundHex, alpha: 0.25)
+            ]
+            let footer = "诗 在 桌 面" as NSString
+            let size = footer.size(withAttributes: attrs)
+            footer.draw(at: NSPoint(x: (w - size.width) / 2, y: h * 0.075), withAttributes: attrs)
+        }
     }
 
     static func textClearance(in bounds: NSRect, style: AtmosphereStyle, position: PoemPosition) {
@@ -138,13 +143,19 @@ enum PoeticLandscape {
         NSColor(hex: style.mountainHex, alpha: 0.055).setFill()
         NSRect(x: 0, y: 0, width: b.width, height: b.height * 0.16).fill()
         let path = NSBezierPath()
-        path.move(to: point(b, 0.27, 0))
-        path.curve(to: point(b, 0.45, 0.20), controlPoint1: point(b, 0.43, 0.065), controlPoint2: point(b, 0.41, 0.15))
-        path.curve(to: point(b, 0.48, 0.31), controlPoint1: point(b, 0.49, 0.24), controlPoint2: point(b, 0.46, 0.28))
-        path.line(to: point(b, 0.49, 0.31))
-        path.curve(to: point(b, 0.49, 0.20), controlPoint1: point(b, 0.48, 0.27), controlPoint2: point(b, 0.52, 0.24))
-        path.curve(to: point(b, 0.49, 0), controlPoint1: point(b, 0.48, 0.13), controlPoint2: point(b, 0.53, 0.065))
-        path.close(); NSColor(hex: style.accentHex, alpha: 0.13).setFill(); path.fill()
+        path.move(to: point(b, 0.25, 0))
+        path.curve(to: point(b, 0.455, 0.145), controlPoint1: point(b, 0.37, 0.05), controlPoint2: point(b, 0.41, 0.105))
+        path.curve(to: point(b, 0.49, 0.23), controlPoint1: point(b, 0.475, 0.175), controlPoint2: point(b, 0.475, 0.21))
+        path.line(to: point(b, 0.502, 0.23))
+        path.curve(to: point(b, 0.505, 0.14), controlPoint1: point(b, 0.502, 0.205), controlPoint2: point(b, 0.515, 0.17))
+        path.curve(to: point(b, 0.525, 0), controlPoint1: point(b, 0.495, 0.095), controlPoint2: point(b, 0.54, 0.045))
+        path.close(); NSColor(hex: style.accentHex, alpha: 0.12).setFill(); path.fill()
+        // Blend the far end of the path gently into horizon mist.
+        let mist = NSGradient(colorsAndLocations:
+            (NSColor(hex: style.backgroundHex, alpha: 0), 0),
+            (NSColor(hex: style.backgroundHex, alpha: 0.85), 0.72),
+            (NSColor(hex: style.backgroundHex, alpha: 0), 1))
+        mist?.draw(in: NSRect(x: b.width * 0.36, y: b.height * 0.14, width: b.width * 0.28, height: b.height * 0.13), angle: 90)
         tree(b, root: (0.07, 0), height: 0.78, spread: 0.19, style: style, seed: seed, foliage: true, snow: false)
         tree(b, root: (0.965, 0.02), height: 0.62, spread: 0.16, style: style, seed: seed &+ 19, foliage: true, snow: false)
         tree(b, root: (0.17, 0.12), height: 0.41, spread: 0.10, style: style, seed: seed &+ 42, foliage: true, snow: false, opacity: 0.22)
@@ -158,19 +169,23 @@ enum PoeticLandscape {
 
     private static func snowSilence(_ b: NSRect, style: AtmosphereStyle, seed: UInt64, waterScene: Bool) {
         if waterScene { water(b, style: style, horizon: 0.20, seed: seed) }
+        let snowFill = style.isNight ? NSColor(hex: style.foregroundHex, alpha: 0.14) : NSColor.white.withAlphaComponent(0.55)
         let field = NSBezierPath()
         field.move(to: .zero)
         field.line(to: point(b, 0, 0.22))
         field.curve(to: point(b, 0.48, 0.09), controlPoint1: point(b, 0.18, 0.22), controlPoint2: point(b, 0.25, 0.09))
         field.line(to: point(b, waterScene ? 0.42 : 1, 0))
-        field.close(); NSColor.white.withAlphaComponent(0.55).setFill(); field.fill()
+        field.close(); snowFill.setFill(); field.fill()
         tree(b, root: (0.075, 0.025), height: 0.59, spread: 0.21, style: style, seed: seed, foliage: false, snow: true)
         if waterScene {
             boat(b, x: 0.55, y: 0.12, color: NSColor(hex: style.foregroundHex, alpha: 0.58))
             line(b, from: (0.39,0.085), to: (0.77,0.085), color: NSColor(hex: style.mountainHex, alpha: 0.09))
         }
-        polygon(b, [(0.89,0.03),(0.90,0.075),(0.925,0.09),(0.95,0.066),(0.97,0.025)], color: NSColor(hex: style.mountainHex, alpha: 0.20))
-        polygon(b, [(0.90,0.075),(0.925,0.09),(0.95,0.066),(0.929,0.075),(0.915,0.069)], color: NSColor.white.withAlphaComponent(0.80))
+        // Layered distant snow ridges instead of a single blocky polygon.
+        polygon(b, [(0.74, 0.02), (0.80, 0.068), (0.84, 0.058), (0.89, 0.098), (0.93, 0.078), (0.97, 0.086), (1.0, 0.055), (1.0, 0.01)], color: NSColor(hex: style.mountainHex, alpha: 0.14))
+        polygon(b, [(0.83, 0.015), (0.88, 0.064), (0.915, 0.092), (0.945, 0.070), (0.98, 0.042), (1.0, 0.015)], color: NSColor(hex: style.mountainHex, alpha: 0.21))
+        let capColor = style.isNight ? NSColor(hex: style.foregroundHex, alpha: 0.30) : NSColor.white.withAlphaComponent(0.82)
+        polygon(b, [(0.88, 0.064), (0.915, 0.092), (0.945, 0.070), (0.926, 0.076), (0.912, 0.068), (0.896, 0.071)], color: capColor)
         snowflakes(b, seed: seed)
     }
 
@@ -309,11 +324,20 @@ enum PoeticLandscape {
     private static func pavilion(_ b: NSRect, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat, style: AtmosphereStyle) {
         let ink = NSColor(hex: style.foregroundHex, alpha: 0.37)
         let roof = NSBezierPath()
-        roof.move(to: point(b, x - width * 0.11, y + height * 0.55))
-        roof.curve(to: point(b, x + width * 0.5, y + height), controlPoint1: point(b, x + width * 0.17, y + height * 0.60), controlPoint2: point(b, x + width * 0.38, y + height * 0.82))
-        roof.curve(to: point(b, x + width * 1.11, y + height * 0.55), controlPoint1: point(b, x + width * 0.62, y + height * 0.82), controlPoint2: point(b, x + width * 0.83, y + height * 0.60))
-        roof.curve(to: point(b, x - width * 0.11, y + height * 0.55), controlPoint1: point(b, x + width * 0.72, y + height * 0.65), controlPoint2: point(b, x + width * 0.28, y + height * 0.65))
+        // Slightly upturned Chinese pavilion eaves with a subtle top finial.
+        roof.move(to: point(b, x - width * 0.15, y + height * 0.585))
+        roof.curve(to: point(b, x + width * 0.5, y + height),
+                   controlPoint1: point(b, x + width * 0.12, y + height * 0.54),
+                   controlPoint2: point(b, x + width * 0.36, y + height * 0.78))
+        roof.curve(to: point(b, x + width * 1.15, y + height * 0.585),
+                   controlPoint1: point(b, x + width * 0.64, y + height * 0.78),
+                   controlPoint2: point(b, x + width * 0.88, y + height * 0.54))
+        roof.curve(to: point(b, x - width * 0.15, y + height * 0.585),
+                   controlPoint1: point(b, x + width * 0.76, y + height * 0.62),
+                   controlPoint2: point(b, x + width * 0.24, y + height * 0.62))
         roof.close(); ink.setFill(); roof.fill()
+        // Finial spire at roof apex.
+        line(b, from: (x + width * 0.5, y + height * 0.98), to: (x + width * 0.5, y + height * 1.07), color: ink, width: 0.0014)
         let fractions: [CGFloat] = [0.14, 0.34, 0.68, 0.87]
         for fraction in fractions {
             line(b, from: (x + width * fraction,y + height * 0.035), to: (x + width * fraction,y + height * 0.57), color: ink, width: 0.0018)
@@ -349,12 +373,14 @@ enum PoeticLandscape {
         birds(b, style: style, seed: seed, count: 2)
     }
 
-    private static func paperGrain(_ bounds: NSRect, color: NSColor) {
-        color.withAlphaComponent(0.035).setFill()
-        for i in 0..<1600 {
-            let x = CGFloat((i * 7919 + 17) % 16001) / 16001 * bounds.width
-            let y = CGFloat((i * 3571 + 41) % 10007) / 10007 * bounds.height
-            NSRect(x: x, y: y, width: max(0.35, bounds.width / 5000), height: max(0.35, bounds.width / 5000)).fill()
+    private static func paperGrain(_ bounds: NSRect, color: NSColor, alpha: CGFloat = 0.03, count: Int = 1500, salt: Int = 17) {
+        color.withAlphaComponent(alpha).setFill()
+        let dot = max(0.4, bounds.width / 4200)
+        for i in 0..<count {
+            let x = CGFloat((i * 7919 + salt) % 16001) / 16001 * bounds.width
+            let y = CGFloat((i * 3571 + salt * 3) % 10007) / 10007 * bounds.height
+            let w = (i % 7 == 0) ? dot * 2.2 : dot
+            NSRect(x: x, y: y, width: w, height: dot).fill()
         }
     }
 
@@ -363,12 +389,14 @@ enum PoeticLandscape {
     private static func moon(_ b: NSRect, style: AtmosphereStyle, seed: UInt64) {
         let d = b.width * 0.052
         let center = NSPoint(x: b.width * moonX(seed), y: b.height * 0.78)
-        for i in (1...5).reversed() {
-            let radius = d * (0.5 + CGFloat(i) * 0.13)
-            NSColor(hex: style.accentHex, alpha: 0.018).setFill()
-            NSBezierPath(ovalIn: NSRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)).fill()
+        let haloRadius = d * 1.45
+        if let halo = NSGradient(colorsAndLocations:
+            (NSColor(hex: style.accentHex, alpha: 0.16), 0.0),
+            (NSColor(hex: style.accentHex, alpha: 0.07), 0.45),
+            (NSColor(hex: style.accentHex, alpha: 0.0), 1.0)) {
+            halo.draw(fromCenter: center, radius: d * 0.45, toCenter: center, radius: haloRadius, options: [])
         }
-        NSColor(hex: "E8E1C8", alpha: 0.83).setFill()
+        NSColor(hex: "E8E1C8", alpha: 0.85).setFill()
         NSBezierPath(ovalIn: NSRect(x: center.x - d / 2, y: center.y - d / 2, width: d, height: d)).fill()
         for i in 0..<22 {
             let x = random(i + 30, seed) * b.width
@@ -383,7 +411,13 @@ enum PoeticLandscape {
     private static func sunset(_ b: NSRect, style: AtmosphereStyle) {
         let diameter = b.width * 0.075
         let center = NSPoint(x: b.width * 0.22, y: b.height * 0.51)
-        NSColor(hex: style.accentHex, alpha: 0.30).setFill()
+        if let glow = NSGradient(colorsAndLocations:
+            (NSColor(hex: style.accentHex, alpha: 0.22), 0.0),
+            (NSColor(hex: style.accentHex, alpha: 0.08), 0.48),
+            (NSColor(hex: style.accentHex, alpha: 0.0), 1.0)) {
+            glow.draw(fromCenter: center, radius: diameter * 0.4, toCenter: center, radius: diameter * 1.8, options: [])
+        }
+        NSColor(hex: style.accentHex, alpha: 0.34).setFill()
         NSBezierPath(ovalIn: NSRect(x: center.x - diameter / 2, y: center.y - diameter / 2, width: diameter, height: diameter)).fill()
     }
 
@@ -572,16 +606,37 @@ enum PoeticLandscape {
         }
     }
 
-    private static func drawWatermark(_ text: String, bounds: NSRect, style: AtmosphereStyle) {
+    private static func drawWatermark(_ text: String, bounds: NSRect, style: AtmosphereStyle, verticalText: Bool = false) {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         paragraph.lineSpacing = -bounds.width * 0.012
         let attrs: [NSAttributedString.Key: Any] = [
-            .font: Typography.font(.brush, size: bounds.width * 0.115),
-            .foregroundColor: NSColor(hex: style.foregroundHex, alpha: style.isNight ? 0.05 : 0.04),
+            .font: Typography.font(.brush, size: bounds.width * 0.105),
+            .foregroundColor: NSColor(hex: style.foregroundHex, alpha: style.isNight ? 0.048 : 0.036),
             .paragraphStyle: paragraph
         ]
+        let xFraction: CGFloat
+        let yFraction: CGFloat
+        if verticalText {
+            xFraction = 0.035
+            yFraction = style.mood == .rain ? 0.22 : 0.32
+        } else {
+            switch style.mood {
+            case .rain:
+                // Keep clear of the right-edge window lattice (x >= 0.92).
+                xFraction = 0.785; yFraction = 0.34
+            case .autumn:
+                // Sit in open sky above the right autumn canopy.
+                xFraction = 0.80; yFraction = 0.44
+            case .river:
+                // Sit above the distant right riverbank hill (y <= 0.52).
+                xFraction = 0.87; yFraction = 0.48
+            default:
+                xFraction = 0.875; yFraction = 0.33
+            }
+        }
         (text.map(String.init).joined(separator: "\n") as NSString)
-            .draw(in: NSRect(x: bounds.width * 0.875, y: bounds.height * 0.30, width: bounds.width * 0.13, height: bounds.height * 0.67), withAttributes: attrs)
+            .draw(in: NSRect(x: bounds.width * xFraction, y: bounds.height * yFraction,
+                             width: bounds.width * 0.12, height: bounds.height * 0.62), withAttributes: attrs)
     }
 }
