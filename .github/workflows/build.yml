@@ -25,12 +25,14 @@ jobs:
         run: bash Scripts/build.sh
 
       - name: Smoke-test horizontal, vertical, and night rendering
+        timeout-minutes: 2
         run: |
           mkdir -p outputs/smoke
           APP="outputs/诗在桌面.app/Contents/MacOS/PoetryDesktop"
-          "$APP" --render outputs/smoke/horizontal.png --poem corpus-f4d0de34094354d1a6
-          "$APP" --render outputs/smoke/vertical.png --poem wangwei-shanju --layout vertical --minimal-punct
-          "$APP" --render outputs/smoke/night-left.png --poem dumu-shanxing --align left --night
+          "$APP" --render outputs/smoke/rain-horizontal.png --poem corpus-f4d0de34094354d1a6
+          "$APP" --render outputs/smoke/vertical-minimal.png --poem wangwei-shanju --layout vertical --minimal-punct
+          "$APP" --render outputs/smoke/night-autumn-left.png --poem dumu-shanxing --align left --night
+          "$APP" --render outputs/smoke/moon-glow.png --poem wangwei-shanju
           ls -lh outputs/smoke/
 
       - name: Package app archive
