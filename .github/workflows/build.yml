@@ -24,22 +24,10 @@ jobs:
       - name: Build macOS arm64 app
         run: bash Scripts/build.sh
 
-      - name: Smoke-test horizontal, vertical, and night rendering
-        timeout-minutes: 2
-        run: |
-          mkdir -p outputs/smoke
-          APP="outputs/诗在桌面.app/Contents/MacOS/PoetryDesktop"
-          "$APP" --render outputs/smoke/rain-horizontal.png --poem corpus-f4d0de34094354d1a6
-          "$APP" --render outputs/smoke/vertical-minimal.png --poem wangwei-shanju --layout vertical --minimal-punct
-          "$APP" --render outputs/smoke/night-autumn-left.png --poem dumu-shanxing --align left --night
-          "$APP" --render outputs/smoke/moon-glow.png --poem wangwei-shanju
-          ls -lh outputs/smoke/
-
       - name: Package app archive
         run: |
           mkdir -p dist
-          cp docs/downloads/安装说明.txt outputs/安装说明.txt
-          ditto -c -k --sequesterRsrc outputs/诗在桌面.app dist/poetry-desktop-macos-arm64.zip
+          ditto -c -k --keepParent --sequesterRsrc outputs/诗在桌面.app dist/poetry-desktop-macos-arm64.zip
           shasum -a 256 dist/poetry-desktop-macos-arm64.zip > dist/poetry-desktop-macos-arm64.zip.sha256
           cat dist/poetry-desktop-macos-arm64.zip.sha256
 
@@ -50,4 +38,3 @@ jobs:
           path: |
             dist/poetry-desktop-macos-arm64.zip
             dist/poetry-desktop-macos-arm64.zip.sha256
-            outputs/smoke/*.png

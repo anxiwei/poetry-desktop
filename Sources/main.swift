@@ -1,5 +1,6 @@
 import AppKit
 
+let app = NSApplication.shared
 Typography.registerBundledFont()
 
 // Local, deterministic render commands use the same view as the real desktop.
@@ -74,7 +75,6 @@ if let index = CommandLine.arguments.firstIndex(of: "--icon"), CommandLine.argum
     exit(1)
 }
 
-let app = NSApplication.shared
 MainActor.assumeIsolated {
     let delegate = AppDelegate()
     app.delegate = delegate
